@@ -259,6 +259,7 @@ Future<void> _setUpClick() async {
     };
     NativeIO.stopWav = () => chords.stop();
     _setUpPads();
+    _setUpDrums();
   } catch (e) {
     debugPrint('Metronome sound unavailable: $e');
   }
@@ -299,6 +300,19 @@ void _setUpAppIcon() {
   NativeIO.appIcon = () => icon.invokeMethod<String>('get');
   NativeIO.setAppIcon = (name) => icon.invokeMethod('set', {'icon': name});
   NativeIO.phoneIconShape = () => icon.invokeMethod<String>('phoneShape');
+}
+
+// ---- Drummer: rendered blocks streamed to the device (Android only; the
+// desktop apps run the web version) ----
+
+void _setUpDrums() {
+  if (!Platform.isAndroid) return;
+  const drums = MethodChannel('bp/drums');
+  NativeIO.drumStart = (rate) => drums.invokeMethod('start', {'rate': rate});
+  NativeIO.drumWrite = (pcm) => drums.invokeMethod('write', {'pcm': pcm});
+  NativeIO.drumPosition = () => drums.invokeMethod<int>('position');
+  NativeIO.drumStop = () => drums.invokeMethod('stop');
+  NativeIO.drumVolume = (v) => drums.invokeMethod('volume', {'volume': v});
 }
 
 void _setUpPads() {

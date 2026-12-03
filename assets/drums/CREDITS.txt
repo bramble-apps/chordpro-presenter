@@ -1,0 +1,22 @@
+Drum kits used by the drummer (lib/drummer). Each recording was trimmed,
+faded and converted to 32 kHz mono mu-law (tool/make_drum_kits.py).
+
+socal.drk      DRSKit 2.1 by the DrumGizmo team and Jes Eiler (DRSDrums),
+               https://drumgizmo.org/wiki/doku.php?id=kits:drskit
+               Licence: Creative Commons Attribution 4.0 International.
+               "DRSKit by DRSDrums and DrumGizmo.org"
+
+bluebird.drk   Salamander Drumkit by Alexander Holm.
+               Licence: Creative Commons Attribution-ShareAlike 3.0
+               (LICENSE-CC-BY-SA-3.0.txt). These converted files remain under
+               CC BY-SA 3.0.
+
+speakeasy.drk  Virtuosity Drums 0.925 by Versilian Studios and Karoryfer
+               Samples (CC0 1.0), with the brushes from DRSKit 2.1 (CC-BY 4.0,
+               as above).
+
+perc.drk       Hand percussion from Virtuosity Drums / VSCO 2 Community Edition
+               (Versilian Studios, CC0 1.0); hand clap from the Versilian
+               Community Sample Library (CC0 1.0).
+
+The 808 and After Party kits are synthesised in the app (no recordings).

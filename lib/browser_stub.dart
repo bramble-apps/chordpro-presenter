@@ -3,6 +3,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
@@ -45,6 +46,14 @@ class NativeIO {
   static void Function(Uint8List wav, double fade)? padPlay;
   static void Function(double fade)? padStop;
   static void Function(double volume)? padVolume;
+
+  /// The drummer: start a stream at a rate, append 16-bit stereo blocks,
+  /// the frames heard so far, stop, and the volume.
+  static void Function(int rate)? drumStart;
+  static void Function(Uint8List pcm)? drumWrite;
+  static Future<int?> Function()? drumPosition;
+  static void Function()? drumStop;
+  static void Function(double volume)? drumVolume;
 
   /// The launcher icon (Android): the one in use, choose one, and the
   /// phone's icon shape ('circle', 'squircle', 'rounded', 'square').
@@ -324,6 +333,64 @@ void padVolume(double volume) {
   padLog.add('volume ${volume.toStringAsFixed(2)}');
   NativeIO.padVolume?.call(volume);
 }
+
+// ---- Drummer: a stream of rendered blocks (Android: DrumPlayer.kt) ----
+
+const _drumRate = 44100;
+Stopwatch? _drumClock;
+double _drumAhead = 0; // the device's position minus the stopwatch's
+
+/// The drummer's sample rate.
+int drumRate() => _drumRate;
+
+/// Starts a new drum stream (what was playing stops).
+void drumStart() {
+  _drumClock = Stopwatch()..start();
+  _drumAhead = 0;
+  NativeIO.drumStart?.call(_drumRate);
+}
+
+/// Appends a block to the stream.
+void drumWrite(Float32List left, Float32List right) {
+  final write = NativeIO.drumWrite;
+  if (write == null) return;
+  final n = left.length;
+  final pcm = ByteData(n * 4);
+  for (var i = 0; i < n; i++) {
+    pcm.setInt16(i * 4, (left[i].clamp(-1.0, 1.0) * 32767).round(), Endian.little);
+    pcm.setInt16(i * 4 + 2, (right[i].clamp(-1.0, 1.0) * 32767).round(), Endian.little);
+  }
+  write(pcm.buffer.asUint8List());
+}
+
+int _drumAsked = 0;
+
+/// Seconds of the stream heard so far (the device's own count when it
+/// gives one, checked now and then; a stopwatch between).
+double drumPlayed() {
+  final clock = _drumClock;
+  if (clock == null) return 0;
+  final t = clock.elapsedMicroseconds / 1e6;
+  final ask = NativeIO.drumPosition;
+  if (ask != null && clock.elapsedMilliseconds - _drumAsked > 500) {
+    _drumAsked = clock.elapsedMilliseconds;
+    ask().then((frames) {
+      if (frames != null && identical(clock, _drumClock)) {
+        _drumAhead = frames / _drumRate - clock.elapsedMicroseconds / 1e6;
+      }
+    });
+  }
+  return math.max(0, t + _drumAhead);
+}
+
+/// Stops the stream at once.
+void drumStop() {
+  _drumClock = null;
+  NativeIO.drumStop?.call();
+}
+
+/// The drummer's volume (0–1).
+void drumVolume(double volume) => NativeIO.drumVolume?.call(volume);
 
 void onWindowClose(void Function() callback) =>
     NativeIO.onWindowClose?.call(callback);
