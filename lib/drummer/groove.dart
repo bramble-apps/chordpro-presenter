@@ -882,10 +882,8 @@ void _worship(BarSpec spec, Perf perf, DrumRng rng, _Bar b) {
 
   switch (sec) {
     case DrumSection.intro || DrumSection.outro || DrumSection.breakdown:
-      final every = sec == DrumSection.breakdown ? 4 : 2;
-      if (spec.bar % every == 0 && !winding) {
-        b.hit(0, Drum.swell, 66 + 18 * loud);
-      }
+      // (no cymbal swells: the user found them an unpleasant faded-in
+      // shimmer; a soft kick and the floor tom or ride carry it instead)
       kick(0, sec == DrumSection.breakdown ? 64 : 74);
       if (sec != DrumSection.breakdown) {
         if (st.tomGrooveIn.contains(DrumSection.intro) && toms) {
@@ -898,8 +896,7 @@ void _worship(BarSpec spec, Perf perf, DrumRng rng, _Bar b) {
         if (sec == DrumSection.outro && cx > 0.3) backbeat(60, drum: Drum.sideStick);
       }
     case DrumSection.verse when spec.firstVerse && spec.bar < 2 && !winding:
-      // coming in: a swell, the floor tom on the beat, a soft kick
-      if (spec.bar == 0) b.hit(0, Drum.swell, 64 + 16 * loud);
+      // coming in: the floor tom on the beat, a soft kick
       kick(0, 80);
       if (toms) {
         for (var i = 0; i < stop; i += beat) {
@@ -1001,7 +998,6 @@ void _worship(BarSpec spec, Perf perf, DrumRng rng, _Bar b) {
       floorTom((i) => 46 + 50 * ramp(i), eighths: r >= 0.25);
       if (r >= 0.25) backbeat(70 + 30 * r, drum: r >= 0.5 ? Drum.snare : Drum.sideStick);
       if (r >= 0.75) timeIn(DrumSection.chorus, level: 0.9);
-      if (spec.bar == 0 && !winding) b.hit(0, Drum.swell, 70);
   }
 }
 

@@ -577,11 +577,11 @@ void main() {
       'ride-pulse', 'modern-worship',
     ];
 
-    test('intros and breakdowns are nearly empty: swells and a soft kick', () {
+    test('intros and breakdowns are nearly empty: a soft kick, no swells', () {
       for (final id in worship) {
         for (final sec in [DrumSection.intro, DrumSection.breakdown]) {
           final h = bars(id, sec);
-          expect(h.any((x) => x.drum == Drum.swell), isTrue, reason: '$id $sec');
+          expect(h.any((x) => x.drum == Drum.swell), isFalse, reason: '$id $sec');
           expect(h.where((x) => x.drum == Drum.snare), isEmpty, reason: '$id $sec');
           expect(h.length / 4, lessThan(8), reason: '$id $sec');
         }
@@ -638,7 +638,7 @@ void main() {
           firstVerse: first,
         ));
         final entry = bar(0, true);
-        expect(entry.any((h) => h.drum == Drum.swell), isTrue, reason: id);
+        expect(entry.any((h) => h.drum == Drum.swell), isFalse, reason: id);
         expect(entry.any((h) => pieceOf(h.drum) == DrumPiece.snare), isFalse, reason: id);
         expect(entry.any((h) => h.drum == Drum.kick && h.step == 0), isTrue, reason: id);
         // from its third bar it plays the verse as usual
