@@ -1,8 +1,9 @@
 // The drummer's toolbar icon: a hi-hat on its stand, drawn in lines the
 // weight of the icon font's. While the drums play the top cymbal lifts off
 // and comes down onto the bottom one in time, as a drummer's foot works it:
-// closed on each beat, open between. Still (closed) when stopped and on
-// e-ink. (It moves whatever the system's reduced-motion setting: it shows
+// closed on each beat, open between. Stopped, it opens and closes once when
+// the pointer comes over it, as the other toolbar icons move on hover. Still
+// on e-ink. (It moves whatever the system's reduced-motion setting: it shows
 // the beat, as a metronome's light does, and the desktop app could report
 // reduced motion while the user's animations are on.)
 import 'dart:math' as math;
@@ -34,6 +35,20 @@ class _HiHatIconState extends State<HiHatIcon>
   /// The beat last seen and when it came (on the ticker's clock).
   int _beat = -1;
   Duration _beatAt = Duration.zero, _now = Duration.zero;
+
+  /// Stopped, the pointer coming over it opens and closes it once (as the
+  /// other toolbar icons move on hover); when that began.
+  Duration? _hoverAt;
+  static const _hoverRun = Duration(milliseconds: 420);
+
+  void _hover() {
+    if (widget.drummer.playing || isEink(context) || _hoverAt != null) return;
+    if (!_ticker.isActive) {
+      _now = Duration.zero;
+      _ticker.start();
+    }
+    _hoverAt = _now;
+  }
 
   @override
   void initState() {
@@ -76,11 +91,12 @@ class _HiHatIconState extends State<HiHatIcon>
       _beatAt = _now;
     }
     if (_moving) {
+      _hoverAt = null;
       if (!_ticker.isActive) {
         _now = _beatAt = Duration.zero;
         _ticker.start();
       }
-    } else {
+    } else if (_hoverAt == null) {
       if (_ticker.isActive) _ticker.stop();
       _lift.value = 0;
     }
@@ -88,6 +104,21 @@ class _HiHatIconState extends State<HiHatIcon>
 
   void _frame(Duration elapsed) {
     _now = elapsed;
+    if (!widget.drummer.playing) {
+      // the hover's one open and close
+      final at = _hoverAt;
+      final t = at == null
+          ? 1.0
+          : (elapsed - at).inMicroseconds / _hoverRun.inMicroseconds;
+      if (t >= 1) {
+        _hoverAt = null;
+        _lift.value = 0;
+        _ticker.stop();
+      } else {
+        _lift.value = 0.8 * math.pow(math.sin(math.pi * t), 2).toDouble();
+      }
+      return;
+    }
     final bpm = widget.drummer.bpm;
     final beat = Duration(microseconds: (6e7 / (bpm > 0 ? bpm : 120)).round());
     final t = ((elapsed - _beatAt).inMicroseconds / beat.inMicroseconds).clamp(
@@ -106,7 +137,10 @@ class _HiHatIconState extends State<HiHatIcon>
     final color = widget.color ?? icon.color ?? Colors.black;
     return SizedBox.square(
       dimension: size,
-      child: CustomPaint(painter: HiHatPainter(_lift, color)),
+      child: MouseRegion(
+        onEnter: (_) => _hover(),
+        child: CustomPaint(painter: HiHatPainter(_lift, color)),
+      ),
     );
   }
 }

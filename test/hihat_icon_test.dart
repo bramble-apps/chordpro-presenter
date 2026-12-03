@@ -5,6 +5,7 @@ import 'package:bilingual_projector/bramble_icons.dart';
 import 'package:bilingual_projector/eink.dart';
 import 'package:bilingual_projector/themes.dart';
 import 'package:bilingual_projector/widgets/hihat_icon.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -82,6 +83,21 @@ void main() {
     expect(_lift(tester), 0);
     await tester.pump(_beat);
     expect(tester.binding.hasScheduledFrame, isFalse);
+  });
+
+  testWidgets('stopped, a hover opens and closes it once', (tester) async {
+    final d = FakeDrummer();
+    await _pump(tester, d);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(1, 1));
+    await mouse.moveTo(tester.getCenter(find.byType(HiHatIcon)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 210));
+    expect(_lift(tester), greaterThan(0.6));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(_lift(tester), 0);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    await mouse.removePointer();
   });
 
   testWidgets('moves with reduced motion on too (it shows the beat)', (
