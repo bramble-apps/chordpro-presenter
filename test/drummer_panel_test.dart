@@ -187,6 +187,23 @@ void main() {
     expect(d.settings.loudness, lessThan(0.05));
   });
 
+  testWidgets('Half time, Normal and Double time on the panel itself', (
+    tester,
+  ) async {
+    final d = await pumpPanel(tester, window: const Size(800, 1000));
+    expect(d.settings.timeFeel, DrumTimeFeel.normal);
+    await tester.tap(find.text('Half time'));
+    await tester.pump();
+    expect(d.settings.timeFeel, DrumTimeFeel.half);
+    await tester.tap(find.text('Double time'));
+    await tester.pump();
+    expect(d.settings.timeFeel, DrumTimeFeel.double);
+    // (no longer in the settings dialog)
+    await tester.tap(find.byTooltip('Drummer settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Time'), findsNothing);
+  });
+
   testWidgets('kit pieces mute and unmute', (tester) async {
     final d = await pumpPanel(tester);
     expect(find.byTooltip('Percussion (muted)'), findsOneWidget);

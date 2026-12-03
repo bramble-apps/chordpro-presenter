@@ -34,10 +34,10 @@ class DrummerPanel extends StatefulWidget {
   });
 
   /// Its size as a floating panel.
-  static const size = Size(300, 540);
+  static const size = Size(300, 580);
 
   /// The inside, below the title bar (scaled down to fit small windows).
-  static const bodySize = Size(276, 468);
+  static const bodySize = Size(276, 508);
 
   @override
   State<DrummerPanel> createState() => _DrummerPanelState();
@@ -348,6 +348,34 @@ class _DrummerPanelState extends State<DrummerPanel>
                   onTap: () => d.update((s) => s.countIn = !s.countIn),
                 ),
               ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        // Time: saved with the song like the rest.
+        SizedBox(
+          height: 32,
+          child: Row(
+            spacing: 6,
+            children: [
+              for (final (feel, label, tip) in const [
+                (
+                  DrumTimeFeel.half,
+                  'Half time',
+                  'The backbeat on 3: twice as spacious',
+                ),
+                (DrumTimeFeel.normal, 'Normal', 'The style’s own time'),
+                (DrumTimeFeel.double, 'Double time', 'Twice as driving'),
+              ])
+                Expanded(
+                  flex: feel == DrumTimeFeel.normal ? 8 : 10,
+                  child: _TextChip(
+                    label: label,
+                    tooltip: tip,
+                    selected: s.timeFeel == feel,
+                    onTap: () => d.update((s) => s.timeFeel = feel),
+                  ),
+                ),
             ],
           ),
         ),
@@ -1145,7 +1173,9 @@ void _showDrumSettings(BuildContext context, DrummerApi drummer) {
             ],
           ),
         );
-        final bars = const [0, 1, 2, 4].contains(s.switchBars) ? s.switchBars : 1;
+        final bars = const [0, 1, 2, 4].contains(s.switchBars)
+            ? s.switchBars
+            : 1;
         return AlertDialog(
           title: const Text('Drummer settings'),
           content: SizedBox(
@@ -1176,27 +1206,6 @@ void _showDrumSettings(BuildContext context, DrummerApi drummer) {
                       ],
                       onChanged: (v) =>
                           drummer.update((s) => s.switchBars = v!),
-                    ),
-                  ),
-                  row(
-                    'Time',
-                    AppDropdown<DrumTimeFeel>(
-                      value: s.timeFeel,
-                      items: const [
-                        DropdownMenuItem(
-                          value: DrumTimeFeel.normal,
-                          child: Text('Normal'),
-                        ),
-                        DropdownMenuItem(
-                          value: DrumTimeFeel.half,
-                          child: Text('Half'),
-                        ),
-                        DropdownMenuItem(
-                          value: DrumTimeFeel.double,
-                          child: Text('Double'),
-                        ),
-                      ],
-                      onChanged: (v) => drummer.update((s) => s.timeFeel = v!),
                     ),
                   ),
                   row(
