@@ -708,6 +708,82 @@ void padVolume(double volume) {
   bus.gain.setTargetAtTime(volume, ctx.currentTime, 0.05);
 }
 
+// ---- Drummer: a stream of rendered blocks, each started on the exact
+// sample after the last (the audio clock does the timing, not timers) ----
+
+web.GainNode? _drumBus;
+final _drumSources = <web.AudioBufferSourceNode>[];
+double _drumNext = 0, _drumOrigin = 0, _drumGaps = 0;
+double _drumLevel = 0.8;
+
+/// The drummer's sample rate (the audio device's).
+int drumRate() => (_audio ??= web.AudioContext()).sampleRate.round();
+
+/// Starts a new drum stream (what was playing stops).
+void drumStart() {
+  final ctx = _audio ??= web.AudioContext();
+  if (ctx.state == 'suspended') ctx.resume();
+  drumStop();
+  final bus = ctx.createGain()..connect(ctx.destination);
+  bus.gain.value = _drumLevel;
+  _drumBus = bus;
+  _drumNext = _drumOrigin = ctx.currentTime + 0.06;
+  _drumGaps = 0;
+}
+
+/// Appends a block to the stream.
+void drumWrite(Float32List left, Float32List right) {
+  final ctx = _audio, bus = _drumBus;
+  if (ctx == null || bus == null || left.isEmpty) return;
+  final now = ctx.currentTime.toDouble();
+  if (_drumNext < now + 0.005) {
+    // Ran dry (the page was busy): carry on a moment from now.
+    _drumGaps += now + 0.03 - _drumNext;
+    _drumNext = now + 0.03;
+  }
+  final rate = ctx.sampleRate;
+  final buffer = ctx.createBuffer(2, left.length, rate);
+  buffer.copyToChannel(left.toJS, 0);
+  buffer.copyToChannel(right.toJS, 1);
+  final src = ctx.createBufferSource()..buffer = buffer;
+  src.connect(bus);
+  src.start(_drumNext);
+  _drumNext += left.length / rate;
+  _drumSources.add(src);
+  src.onended = ((web.Event _) => _drumSources.remove(src)).toJS;
+}
+
+/// Seconds of the stream heard so far.
+double drumPlayed() {
+  final ctx = _audio;
+  if (ctx == null || _drumBus == null) return 0;
+  return math.max(0, ctx.currentTime - _drumOrigin - _drumGaps);
+}
+
+/// Stops the stream at once (a few milliseconds' fade).
+void drumStop() {
+  final ctx = _audio, bus = _drumBus;
+  _drumBus = null;
+  if (ctx == null || bus == null) return;
+  final t = ctx.currentTime;
+  bus.gain.setTargetAtTime(0, t, 0.01);
+  for (final s in _drumSources) {
+    try {
+      s.stop(t + 0.06);
+    } catch (_) {}
+  }
+  _drumSources.clear();
+  Timer(const Duration(milliseconds: 200), () => bus.disconnect());
+}
+
+/// The drummer's volume (0–1).
+void drumVolume(double volume) {
+  _drumLevel = volume;
+  final ctx = _audio, bus = _drumBus;
+  if (ctx == null || bus == null) return;
+  bus.gain.setTargetAtTime(volume, ctx.currentTime, 0.03);
+}
+
 /// Runs [callback] when this window closes (used by the projector window
 /// to tell the operator it went away).
 void onWindowClose(void Function() callback) {

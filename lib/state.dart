@@ -25,6 +25,7 @@ import 'freeshow.dart';
 import 'translation.dart';
 import 'widgets/live_media.dart' show LiveControl;
 import 'metronome.dart';
+import 'drummer/drummer_controller.dart';
 import 'pads/pad_controller.dart';
 import 'music.dart';
 import 'openchords.dart';
@@ -578,6 +579,12 @@ class AppSettings {
   /// octave and whether it follows the song's key.
   bool showPads = true;
 
+  /// The drummer (a quick button), its volume, and the drum settings last
+  /// used (a song without its own starts from them; see lib/drummer).
+  bool showDrummer = true;
+  double drumVolume = 0.8;
+  Map<String, dynamic> drumLast = {};
+
   /// Gospelizer (✨): its chords glow (off: added ones in brackets,
   /// "(D7)"), and whether it keeps the song's own chords as written (off:
   /// it may also recolour and substitute them).
@@ -657,6 +664,9 @@ class AppSettings {
       'toolbar': {'bar': toolbarBar, 'more': toolbarMore ?? const []},
     'showMetronome': showMetronome,
     'showPads': showPads,
+    'showDrummer': showDrummer,
+    'drumVolume': drumVolume,
+    if (drumLast.isNotEmpty) 'drumLast': drumLast,
     'gospelGlow': gospelGlow,
     'gospelKeep': gospelKeep,
     'showGospel': showGospel,
@@ -735,6 +745,9 @@ class AppSettings {
     }
     showMetronome = j['showMetronome'] as bool? ?? showMetronome;
     showPads = j['showPads'] as bool? ?? showPads;
+    showDrummer = j['showDrummer'] as bool? ?? showDrummer;
+    final dl = j['drumLast'];
+    drumLast = dl is Map ? {for (final e in dl.entries) '${e.key}': e.value} : {};
     gospelGlow = j['gospelGlow'] as bool? ?? gospelGlow;
     gospelKeep = j['gospelKeep'] as bool? ?? gospelKeep;
     showGospel = j['showGospel'] as bool? ?? showGospel;
@@ -750,6 +763,7 @@ class AppSettings {
     double num01(String k, double v) =>
         ((j[k] as num?)?.toDouble() ?? v).clamp(0.0, 1.0);
     padVolume = num01('padVolume', padVolume);
+    drumVolume = num01('drumVolume', drumVolume);
     padTone = num01('padTone', padTone);
     padReverb = num01('padReverb', padReverb);
     padFade = ((j['padFade'] as num?)?.toDouble() ?? padFade).clamp(0.0, 10.0);
@@ -1213,6 +1227,23 @@ class PresenterModel extends SlideState {
 
   /// The worship pad (made when first used).
   late final PadController pads = PadController(this);
+
+  /// The drummer (made when first used); keeps playing with its panel shut.
+  late final DrummerController drummer = DrummerController(this);
+
+  /// Keeps the drummer's settings: in [song] (when given) and as the last
+  /// used, saved without redrawing anything.
+  void saveDrums(Song? song, Map<String, dynamic> settings) {
+    if (song != null) song.extra['drums'] = settings;
+    this.settings.drumLast = settings;
+    _save();
+  }
+
+  /// Keeps the drummer's volume.
+  void saveDrumVolume(double volume) {
+    settings.drumVolume = volume;
+    _save();
+  }
   final Autoscroll autoscroll = Autoscroll();
   String? selectedSongId;
 

@@ -1,0 +1,611 @@
+import 'dart:typed_data';
+
+import 'package:bilingual_projector/browser.dart';
+import 'package:bilingual_projector/drummer/api.dart';
+import 'package:bilingual_projector/drummer/drummer_controller.dart';
+import 'package:bilingual_projector/drummer/groove.dart';
+import 'package:bilingual_projector/drummer/kit_sounds.dart';
+import 'package:bilingual_projector/drummer/sections.dart';
+import 'package:bilingual_projector/drummer/styles.dart';
+import 'package:bilingual_projector/state.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// A stream that is heard as fast as the test says.
+class _FakeOutput implements DrumOutput {
+  @override
+  final int rate = 8000;
+  double heard = 0;
+  int written = 0;
+  int starts = 0, stops = 0;
+  double peak = 0;
+
+  @override
+  void start() {
+    starts++;
+    heard = 0;
+    written = 0;
+  }
+
+  @override
+  void write(Float32List left, Float32List right) {
+    written += left.length;
+    for (final x in left) {
+      if (x.abs() > peak) peak = x.abs();
+    }
+  }
+
+  @override
+  double get played => heard;
+  @override
+  void stop() => stops++;
+  @override
+  set volume(double v) {}
+}
+
+const _song = '''
+Intro:
+[G] [C] [G] [D]
+
+Verse 1:
+[G]Amazing grace how [C]sweet the sound
+
+Chorus:
+[C]My chains are gone, I've been set free
+
+Verse 2:
+[G]'Twas grace that taught my [C]heart to fear
+
+Bridge:
+[Em]The earth shall soon dissolve like snow
+''';
+
+Future<(PresenterModel, DrummerController, _FakeOutput, Song, Song)>
+_setUp() async {
+  final model = PresenterModel();
+  await model.load();
+  final a = Song(title: 'Grace', raw: _song, tempo: '120');
+  final b = Song(title: 'Other', raw: 'Verse:\n[D]Another song', tempo: '90');
+  model.addOrUpdate(a);
+  model.addOrUpdate(b);
+  model.selectSong(a.id);
+  final out = _FakeOutput();
+  final d = DrummerController(
+    model,
+    output: out,
+    loadKit: (id, rate) async => KitSounds(rate, {}),
+    autoPump: false,
+  );
+  addTearDown(d.dispose);
+  return (model, d, out, a, b);
+}
+
+/// Hears the stream up to [seconds] in small steps (as the timer would).
+void _hear(DrummerController d, _FakeOutput out, double seconds) {
+  while (out.heard < seconds - 1e-9) {
+    out.heard = (out.heard + 0.02).clamp(0, seconds).toDouble();
+    d.pump();
+  }
+}
+
+int _partIndex(DrummerController d, DrumSection s) =>
+    d.parts.indexWhere((p) => p.section == s);
+
+void main() {
+  setUp(() {
+    KeyValueStore.memory.clear();
+    PresenterModel.saveDelay = Duration.zero;
+  });
+
+  group('labels', () {
+    test('English and French names', () {
+      const cases = {
+        'Verse 1': DrumSection.verse,
+        'Couplet 2': DrumSection.verse,
+        'Strophe': DrumSection.verse,
+        'Chorus': DrumSection.chorus,
+        'Refrain:': DrumSection.chorus,
+        'Pre-Chorus': DrumSection.preChorus,
+        'Prechorus 2': DrumSection.preChorus,
+        'Pré-refrain': DrumSection.preChorus,
+        'Bridge': DrumSection.bridge,
+        'Pont 1': DrumSection.bridge,
+        'Intro': DrumSection.intro,
+        'Outro': DrumSection.outro,
+        'Fin': DrumSection.outro,
+        'Ending': DrumSection.outro,
+        'Instrumental': DrumSection.instrumental,
+        'Solo': DrumSection.instrumental,
+        'Interlude': DrumSection.instrumental,
+        'Tag': DrumSection.chorus,
+        'Breakdown': DrumSection.breakdown,
+        'Verse 1 (FR)': DrumSection.verse,
+        'Refrain (EN)': DrumSection.chorus,
+      };
+      for (final e in cases.entries) {
+        expect(sectionForLabel(e.key), e.value, reason: e.key);
+      }
+      expect(sectionForLabel('Ad lib'), isNull);
+      expect(sectionForLabel(''), isNull);
+    });
+
+    test('unknown labels are guessed from their order', () {
+      final parts = drumPartsFor(['A', 'B', 'A', 'B', 'C', 'B', 'D']);
+      expect(parts.map((p) => p.section), [
+        DrumSection.verse,
+        DrumSection.chorus,
+        DrumSection.verse,
+        DrumSection.chorus,
+        DrumSection.bridge,
+        DrumSection.chorus,
+        DrumSection.outro,
+      ]);
+      expect(parts.every((p) => p.match == DrumMatch.guessed), isTrue);
+      // Named ones stay named; a repeated unknown after a verse is the chorus.
+      final mixed = drumPartsFor(
+        ['Couplet 1', '', 'Couplet 2', ''],
+        contents: ['a', 'chorus words', 'b', 'chorus words'],
+      );
+      expect(mixed[0].match, DrumMatch.name);
+      expect(mixed[1].section, DrumSection.chorus);
+      expect(mixed[1].match, DrumMatch.guessed);
+      expect(mixed[3].section, DrumSection.chorus);
+    });
+
+    test("the song's own choices win", () {
+      final parts = drumPartsFor(
+        ['Verse', 'Chorus', 'Mystery'],
+        overrides: {1: DrumSection.bridge, 2: DrumSection.breakdown},
+      );
+      expect(parts[0].match, DrumMatch.name);
+      expect(parts[1].section, DrumSection.bridge);
+      expect(parts[1].match, DrumMatch.user);
+      expect(parts[2].section, DrumSection.breakdown);
+    });
+  });
+
+  group('patterns', () {
+    for (final def in styleDefs) {
+      test('${def.style.name}: a sane groove', () {
+        for (final section in [DrumSection.verse, DrumSection.chorus]) {
+          for (final meter in Meter.values) {
+            for (var bar = 0; bar < 8; bar++) {
+              final s = DrumSettings(muted: {});
+              final hits = generateBar(
+                BarSpec(
+                  style: def,
+                  settings: s,
+                  section: section,
+                  meter: meter,
+                  bar: bar,
+                  seed: 7 + bar,
+                ),
+              );
+              final why = '${def.style.id} $section $meter bar $bar';
+              expect(hits, isNotEmpty, reason: why);
+              for (final h in hits) {
+                expect(h.step, inInclusiveRange(0, meter.steps - 1), reason: why);
+                expect(h.vel, inInclusiveRange(1, 127), reason: why);
+                expect(h.offset.abs(), lessThan(1), reason: why);
+              }
+              // the bar starts on the kick (or a crash and kick)
+              expect(
+                hits.any((h) => h.step == 0 && h.drum == Drum.kick),
+                isTrue,
+                reason: why,
+              );
+              // time is kept
+              expect(
+                hits.where((h) => pieceOf(h.drum) == DrumPiece.hiHat ||
+                    h.drum == Drum.ride || h.drum == Drum.brushSweep).length,
+                greaterThanOrEqualTo(2),
+                reason: why,
+              );
+              // a backbeat, except where jazz comps freely
+              if (!def.ride) {
+                final backbeats = def.trap ? [meter.steps ~/ 2] : meter.backbeats;
+                expect(
+                  hits.any((h) =>
+                      backbeats.contains(h.step) &&
+                      pieceOf(h.drum) == DrumPiece.snare && h.vel > 40),
+                  isTrue,
+                  reason: why,
+                );
+              }
+              // two hands: at most two hand-played drums at once
+              final hands = <int, Set<DrumPiece>>{};
+              for (final h in hits.where((h) => h.offset >= 0 &&
+                  const {
+                    DrumPiece.snare, DrumPiece.toms, DrumPiece.hiHat,
+                    DrumPiece.cymbals,
+                  }.contains(pieceOf(h.drum)) && h.drum != Drum.hatPedal)) {
+                (hands[h.step] ??= {}).add(pieceOf(h.drum));
+              }
+              expect(hands.values.every((n) => n.length <= 2), isTrue, reason: why);
+            }
+          }
+        }
+      });
+    }
+
+    test('more complex plays more; louder plays harder', () {
+      final def = styleDef('pop-rock');
+      List<DrumHit> bars(double c, double l) => [
+        for (var b = 0; b < 8; b++)
+          ...generateBar(BarSpec(
+            style: def,
+            settings: DrumSettings(complexity: c, loudness: l, ghostNotes: 0),
+            section: DrumSection.verse,
+            bar: b,
+            seed: 3,
+          )),
+      ];
+      expect(bars(0.95, 0.6).length, greaterThan(bars(0.05, 0.6).length));
+      double mean(List<DrumHit> h) =>
+          h.map((x) => x.vel).reduce((a, b) => a + b) / h.length;
+      expect(mean(bars(0.5, 0.95)), greaterThan(mean(bars(0.5, 0.2))));
+    });
+
+    test('fills, crashes, mutes, count-in, half time, trap backbeat', () {
+      final def = styleDef('pop-rock');
+      final s = DrumSettings(muted: {}, complexity: 0.2, fills: 0.6);
+      final fill = generateBar(BarSpec(
+        style: def,
+        settings: s,
+        section: DrumSection.verse,
+        fillFrom: 8,
+        seed: 11,
+      ));
+      expect(
+        fill.where((h) => h.step >= 8 &&
+            (pieceOf(h.drum) == DrumPiece.toms || h.drum == Drum.snare)).length,
+        greaterThanOrEqualTo(3),
+      );
+      expect(fill.any((h) => h.step > 8 && h.drum == Drum.hatClosed), isFalse);
+      final crash = generateBar(BarSpec(
+        style: def,
+        settings: s,
+        section: DrumSection.chorus,
+        crash: true,
+      ));
+      expect(crash.any((h) => h.step == 0 && h.drum == Drum.crash), isTrue);
+      final muted = generateBar(BarSpec(
+        style: def,
+        settings: DrumSettings(muted: {DrumPiece.hiHat, DrumPiece.kick}),
+        section: DrumSection.verse,
+      ));
+      expect(
+        muted.any((h) =>
+            pieceOf(h.drum) == DrumPiece.hiHat || h.drum == Drum.kick),
+        isFalse,
+      );
+      // percussion is muted unless asked for
+      expect(
+        generateBar(BarSpec(
+          style: def,
+          settings: DrumSettings(),
+          section: DrumSection.verse,
+        )).any((h) => pieceOf(h.drum) == DrumPiece.percussion),
+        isFalse,
+      );
+      final count = generateBar(BarSpec(
+        style: def,
+        settings: s,
+        section: DrumSection.verse,
+        countIn: true,
+      ));
+      expect(count.map((h) => h.step).toList(), [0, 4, 8, 12]);
+      expect(count.every((h) => h.drum == Drum.sideStick), isTrue);
+      final half = generateBar(BarSpec(
+        style: def,
+        settings: DrumSettings(timeFeel: DrumTimeFeel.half, ghostNotes: 0),
+        section: DrumSection.verse,
+      ));
+      expect(
+        half.where((h) => h.drum == Drum.snare && h.vel > 60).map((h) => h.step),
+        [8],
+      );
+      final trap = generateBar(BarSpec(
+        style: styleDef('trap'),
+        settings: DrumSettings(ghostNotes: 0),
+        section: DrumSection.verse,
+      ));
+      expect(
+        trap.where((h) => h.drum == Drum.clap).map((h) => h.step).toSet(),
+        {8},
+      );
+      // Snare control: side-stick by hand
+      final stick = generateBar(BarSpec(
+        style: def,
+        settings: DrumSettings(snare: DrumSnare.sideStick),
+        section: DrumSection.chorus,
+      ));
+      expect(stick.any((h) => h.drum == Drum.sideStick && h.step == 4), isTrue);
+      // swing pushes the off-beat sixteenths late
+      final swung = generateBar(BarSpec(
+        style: styleDef('neo-soul'),
+        settings: DrumSettings(swing: 1, complexity: 0.6),
+        section: DrumSection.verse,
+      ));
+      final odd = swung.where((h) => h.step.isOdd && h.drum == Drum.hatClosed);
+      expect(odd, isNotEmpty);
+      expect(odd.every((h) => h.offset > 0.15), isTrue);
+    });
+
+    test('a wind-down drops pieces and plays softer, with no fill or crash', () {
+      final def = styleDef('pop-rock');
+      final s = DrumSettings(muted: {}, loudness: 0.8, complexity: 0.7);
+      final full = generateBar(BarSpec(style: def, settings: s, section: DrumSection.chorus));
+      final one = generateBar(BarSpec(
+        style: def,
+        settings: s,
+        section: DrumSection.chorus,
+        windDown: 1,
+        crash: true,
+        fillFrom: 8,
+      ));
+      final two = generateBar(BarSpec(
+        style: def,
+        settings: s,
+        section: DrumSection.chorus,
+        windDown: 2,
+      ));
+      double loud(List<DrumHit> h) => h.map((x) => x.vel).reduce((a, b) => a > b ? a : b);
+      expect(one.length, lessThanOrEqualTo(full.length));
+      expect(two.length, lessThan(one.length));
+      expect(loud(one), lessThan(loud(full)));
+      expect(loud(two), lessThan(loud(one)));
+      for (final h in [...one, ...two]) {
+        expect(h.drum, isNot(anyOf(Drum.crash, Drum.tomHigh, Drum.tomMid)));
+      }
+      expect(two.any((h) => pieceOf(h.drum) == DrumPiece.snare), isFalse);
+    });
+  });
+
+  group('following the song', () {
+    test('switches parts on the next bar, with a fill in the bar before',
+        () async {
+      final (_, d, out, _, _) = await _setUp();
+      expect(d.bpm, 120);
+      final verse = _partIndex(d, DrumSection.verse);
+      final chorus = _partIndex(d, DrumSection.chorus);
+      d.selectPart(verse);
+      d.start();
+      await pumpEventQueue();
+      expect(d.state, DrummerState.playing);
+      expect(d.playingPart, verse);
+      // At 120 bpm a bar is 2 s; a quarter in, the chorus is chosen.
+      _hear(d, out, 0.5);
+      d.selectPart(chorus);
+      expect(d.queuedPart, chorus);
+      expect(d.playingPart, verse);
+      expect(d.barsLeft, 1);
+      // the rest of this bar is a fill
+      expect(d.debugBars.last.$3, lessThan(16));
+      expect(d.debugBars.last.$3, greaterThanOrEqualTo(8));
+      _hear(d, out, 1.9);
+      expect(d.playingPart, verse, reason: 'still the verse in bar 1');
+      _hear(d, out, 2.1);
+      expect(d.bar, 1);
+      expect(d.playingPart, chorus);
+      expect(d.queuedPart, isNull);
+      final bars = d.debugBars;
+      expect(bars.firstWhere((b) => b.$1 == 1).$2, chorus);
+    });
+
+    test('too late in a bar for a fill: the bar after', () async {
+      final (_, d, out, _, _) = await _setUp();
+      final verse = _partIndex(d, DrumSection.verse);
+      final bridge = _partIndex(d, DrumSection.bridge);
+      d.selectPart(verse);
+      d.start();
+      await pumpEventQueue();
+      _hear(d, out, 1.5); // rendered past the last beat of bar 0
+      d.selectPart(bridge);
+      expect(d.barsLeft, 2);
+      _hear(d, out, 2.5);
+      expect(d.playingPart, verse);
+      final bar1 = d.debugBars.firstWhere((b) => b.$1 == 1);
+      expect(bar1.$3, lessThan(16), reason: 'bar 1 fills into the bridge');
+      _hear(d, out, 4.1);
+      expect(d.playingPart, bridge);
+    });
+
+    test('switch every 2 bars waits for the phrase', () async {
+      final (_, d, out, _, _) = await _setUp();
+      d.update((s) => s.switchBars = 2);
+      final verse = _partIndex(d, DrumSection.verse);
+      final chorus = _partIndex(d, DrumSection.chorus);
+      d.selectPart(verse);
+      d.start();
+      await pumpEventQueue();
+      _hear(d, out, 0.5);
+      d.selectPart(chorus);
+      expect(d.barsLeft, 2);
+      _hear(d, out, 3.9);
+      expect(d.playingPart, verse);
+      _hear(d, out, 4.1);
+      expect(d.playingPart, chorus);
+    });
+
+    test('a new song winds down over two bars, then stops and waits',
+        () async {
+      final (model, d, out, a, b) = await _setUp();
+      d.update((s) => s.loudness = 0.9);
+      d.start();
+      await pumpEventQueue();
+      _hear(d, out, 1.0);
+      model.selectSong(b.id);
+      expect(d.state, DrummerState.windingDown);
+      expect(d.barsLeft, 3, reason: 'this bar, then two');
+      _hear(d, out, 2.1);
+      expect(d.state, DrummerState.windingDown);
+      final wind = d.debugBars.where((x) => x.$4 > 0).toList();
+      expect(wind.first.$1, 1);
+      _hear(d, out, 5.9);
+      expect(d.debugBars.where((x) => x.$4 == 2).single.$1, 2);
+      expect(d.state, DrummerState.windingDown);
+      _hear(d, out, 6.1);
+      expect(d.state, DrummerState.stopped);
+      // the last ring dies away, then the stream stops
+      _hear(d, out, 8.5);
+      expect(out.stops, 1);
+      expect(d.playing, isFalse);
+      // waiting on the new song with its own (here: last used) settings
+      expect(d.parts.length, 1);
+      expect(d.settings.loudness, 0.9);
+      d.start();
+      await pumpEventQueue();
+      expect(d.state, DrummerState.playing);
+      expect(d.bpm, 90);
+      expect(out.starts, 2);
+      expect(a.id, isNot(b.id));
+    });
+
+    test('settings are kept per song; a new one starts from the last used',
+        () async {
+      final (model, d, _, a, b) = await _setUp();
+      d.update((s) => s
+        ..loudness = 0.2
+        ..muted = {DrumPiece.toms});
+      d.setStyle('neo-soul');
+      final saved = model.songById(a.id)!.extra['drums'] as Map;
+      expect(saved['loudness'], 0.2);
+      expect(saved['style'], 'neo-soul');
+      model.selectSong(b.id);
+      expect(d.settings.loudness, 0.2, reason: 'the last used');
+      expect(d.settings.styleId, 'neo-soul');
+      expect(model.songById(b.id)!.extra['drums'], isNull);
+      d.update((s) => s.loudness = 0.9);
+      d.setStyle('trap');
+      model.selectSong(a.id);
+      expect(d.settings.loudness, 0.2);
+      expect(d.settings.styleId, 'neo-soul');
+      expect(d.settings.muted, {DrumPiece.toms});
+      model.selectSong(b.id);
+      expect(d.settings.loudness, 0.9);
+      expect(d.settings.styleId, 'trap');
+    });
+
+    test('a style picks its kit unless one was chosen by hand', () async {
+      final (_, d, _, _, _) = await _setUp();
+      d.setStyle('hip-hop');
+      expect(d.settings.kitId, '808');
+      expect(d.settings.kitChosen, isFalse);
+      d.setStyle('swing-jazz');
+      expect(d.settings.kitId, 'speakeasy');
+      d.setKit('after-party');
+      expect(d.settings.kitChosen, isTrue);
+      d.setStyle('pop-rock');
+      expect(d.settings.kitId, 'after-party');
+      d.setKit('socal'); // the style's own kit: following again
+      expect(d.settings.kitChosen, isFalse);
+      d.setStyle('songwriter');
+      expect(d.settings.kitId, 'bluebird');
+      for (final st in d.styles) {
+        expect(d.kits.map((k) => k.id), contains(st.kitId));
+      }
+      expect(d.kits.length, lessThanOrEqualTo(5));
+    });
+
+    test('settings survive JSON', () {
+      final s = DrumSettings(
+        styleId: 'brushes',
+        kitId: '808',
+        kitChosen: true,
+        complexity: 0.123,
+        muted: {DrumPiece.cymbals},
+        switchBars: 4,
+        timeFeel: DrumTimeFeel.double,
+        snare: DrumSnare.rimshot,
+        sectionOverrides: {2: DrumSection.bridge},
+        countIn: true,
+      );
+      final back = drumSettingsFromJson(drumSettingsToJson(s));
+      expect(drumSettingsToJson(back), drumSettingsToJson(s));
+      expect(back.sectionOverrides, {2: DrumSection.bridge});
+      expect(drumSettingsFromJson({'style': 'nope'}).styleId, 'pop-rock');
+    });
+
+    test('section overrides change the parts', () async {
+      final (_, d, _, _, _) = await _setUp();
+      final chorus = _partIndex(d, DrumSection.chorus);
+      d.update((s) => s.sectionOverrides = {chorus: DrumSection.breakdown});
+      expect(d.parts[chorus].section, DrumSection.breakdown);
+      expect(d.parts[chorus].match, DrumMatch.user);
+    });
+
+    test('count-in clicks first, then the groove with a crash', () async {
+      final (_, d, out, _, _) = await _setUp();
+      d.update((s) => s.countIn = true);
+      d.start();
+      await pumpEventQueue();
+      _hear(d, out, 2.5);
+      expect(d.debugBars.first.$1, 0);
+      expect(d.bar, 1);
+    });
+  });
+
+  group('sound', () {
+    TestWidgetsFlutterBinding.ensureInitialized();
+
+    test('the bundled packs load', () async {
+      for (final kit in ['socal', 'bluebird', 'speakeasy', 'perc']) {
+        final data = await rootBundle.load('assets/drums/$kit.drk');
+        final sounds = readPack(data, 44100);
+        expect(sounds, isNotEmpty, reason: kit);
+        for (final list in sounds.values) {
+          for (final s in list) {
+            expect(s.data.length, greaterThan(100));
+            final peak = s.data.map((x) => x.abs()).reduce((a, b) => a > b ? a : b);
+            expect(peak, inInclusiveRange(0.01, 1.0));
+          }
+        }
+        if (kit != 'perc') {
+          for (final d in [Drum.kick, Drum.snare, Drum.hatClosed, Drum.crash, Drum.ride, Drum.tomFloor]) {
+            expect(sounds[d], isNotNull, reason: '$kit $d');
+          }
+        }
+      }
+      final speakeasy = readPack(await rootBundle.load('assets/drums/speakeasy.drk'), 8000);
+      expect(speakeasy[Drum.brushSweep], isNotNull);
+    });
+
+    test('the electronic kits are synthesised, every piece', () {
+      for (final id in ['808', 'after-party']) {
+        final kit = KitSounds(22050, synthKit(id, 22050));
+        for (final d in Drum.values) {
+          final s = kit.pick(d, 100);
+          expect(s, isNotNull, reason: '$id $d');
+          final peak = s!.$1.map((x) => x.abs()).reduce((a, b) => a > b ? a : b);
+          expect(peak, greaterThan(0.01), reason: '$id $d');
+          expect(s.$1.every((x) => x.isFinite), isTrue);
+        }
+      }
+    });
+
+    test('a groove mixes into a stream that is loud enough and does not clip',
+        () async {
+      final (_, _, _, _, _) = await _setUp();
+      for (final kitId in ['socal', '808']) {
+        final model = PresenterModel();
+        await model.load();
+        model.addOrUpdate(Song(title: 'T', raw: _song, tempo: '100'));
+        model.selectSong(model.songs.last.id);
+        final out = _FakeOutput();
+        final d = DrummerController(model, output: out, autoPump: false);
+        addTearDown(d.dispose);
+        d.setKit(kitId);
+        d.update((s) => s.loudness = 1);
+        d.start();
+        for (var i = 0; i < 50 && d.debugBars.isEmpty; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+        _hear(d, out, 6);
+        expect(out.written, greaterThan(6 * 8000));
+        expect(out.peak, greaterThan(0.2), reason: kitId);
+        expect(out.peak, lessThanOrEqualTo(1.0), reason: kitId);
+      }
+    });
+  });
+}

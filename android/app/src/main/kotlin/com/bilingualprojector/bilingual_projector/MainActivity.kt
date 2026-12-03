@@ -12,6 +12,8 @@ class MainActivity : FlutterActivity() {
         ExternalDisplay.attach(this, flutterEngine)
         // The worship pad's gapless loops.
         PadPlayer.attach(flutterEngine)
+        // The drummer's sample-accurate stream.
+        DrumPlayer.attach(flutterEngine)
         // Settings → App icon.
         AppIcon.attach(this, flutterEngine)
         // Songs shared to the app or opened with it.
@@ -33,6 +35,7 @@ class MainActivity : FlutterActivity() {
     override fun onDestroy() {
         ExternalDisplay.detach(this)
         PadPlayer.detach()
+        DrumPlayer.detach()
         super.onDestroy()
     }
 }

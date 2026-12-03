@@ -101,6 +101,8 @@ flutter:
     - assets/fonts/
     - assets/chords/
     - assets/sounds/
+    # Drum kits (lib/drummer): open-licence recordings, see assets/drums/CREDITS.txt.
+    - assets/drums/
     # Public-domain Bibles (WEB, KJV) from eBible.org's USFX, as Zefania XML.
     - assets/bibles/
 
