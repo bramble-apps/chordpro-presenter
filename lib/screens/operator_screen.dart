@@ -2538,6 +2538,13 @@ class _MetronomeButton extends StatelessWidget {
                   icon: const Icon(BrambleIcons.plus, size: 20),
                   onPressed: () => m.setBpm(m.bpm + 1),
                 ),
+                if (m.tempoChanged)
+                  IconButton(
+                    tooltip: 'Back to the song’s tempo (${m.songBpm} BPM)',
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(BrambleIcons.arrowCounterClockwise, size: 18),
+                    onPressed: m.resetToSong,
+                  ),
                 const SizedBox(width: 4),
                 for (var i = 0; i < dots; i++)
                   Container(
@@ -2667,6 +2674,13 @@ class _MetronomeSettings extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text('${m.bpm} BPM'),
+              // (shared with the drummer; the song's own tempo is kept)
+              if (m.tempoChanged)
+                TextButton.icon(
+                  icon: const Icon(BrambleIcons.arrowCounterClockwise, size: 18),
+                  label: Text('Back to the song’s tempo (${m.songBpm})'),
+                  onPressed: m.resetToSong,
+                ),
               SizedBox(
                 width: 220,
                 child: Slider(

@@ -34,10 +34,11 @@ class DrummerPanel extends StatefulWidget {
   });
 
   /// Its size as a floating panel.
-  static const size = Size(300, 580);
+  /// As wide as the Pads panel.
+  static const size = Size(372, 580);
 
   /// The inside, below the title bar (scaled down to fit small windows).
-  static const bodySize = Size(276, 508);
+  static const bodySize = Size(348, 508);
 
   @override
   State<DrummerPanel> createState() => _DrummerPanelState();
@@ -392,15 +393,37 @@ class _DrummerPanelState extends State<DrummerPanel>
               ),
             ),
             Icon(BrambleIcons.speakerHigh, color: scheme.onSurfaceVariant),
-            const SizedBox(width: 8),
+            const SizedBox(width: 4),
+            // The tempo: the metronome's too (one shared value), back to the
+            // song's own with the arrow when changed.
+            IconButton(
+              tooltip: 'Slower',
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(BrambleIcons.minus, size: 18),
+              onPressed: () => d.setBpm(d.bpm.round() - 1),
+            ),
             Text(
               '${d.bpm.round()} BPM',
               style: TextStyle(
                 fontSize: 13,
-                color: scheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+                color: scheme.onSurface,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
+            IconButton(
+              tooltip: 'Faster',
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(BrambleIcons.plus, size: 18),
+              onPressed: () => d.setBpm(d.bpm.round() + 1),
+            ),
+            if (d.songBpm != null && d.bpm.round() != d.songBpm)
+              IconButton(
+                tooltip: 'Back to the song’s tempo (${d.songBpm} BPM)',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(BrambleIcons.arrowCounterClockwise, size: 18),
+                onPressed: d.resetTempo,
+              ),
           ],
         ),
       ],

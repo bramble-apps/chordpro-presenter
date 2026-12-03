@@ -137,6 +137,12 @@ abstract class DrummerApi implements Listenable {
   int get bar;
   double get bpm;
 
+  /// The tempo in the song's settings (null: none). [bpm] is shared with the
+  /// metronome; [setBpm] changes both, [resetTempo] goes back to the song's.
+  int? get songBpm;
+  void setBpm(int bpm);
+  void resetTempo();
+
   /// Selects a part (as tapping it on the chord sheet does).
   void selectPart(int index);
   void fillNow();

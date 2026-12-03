@@ -204,12 +204,24 @@ class DrummerController extends ChangeNotifier implements DrummerApi {
     _rebuildParts();
     model.addListener(_onModel);
     model.selection.addListener(_onSelection);
+    model.metronome.addListener(_onTempo);
+    _tempoSeen = model.metronome.bpm;
+  }
+
+  /// The tempo shared with the metronome (it starts at the song's own).
+  int _tempoSeen = 0;
+  void _onTempo() {
+    final t = model.metronome.bpm;
+    if (t == _tempoSeen) return;
+    _tempoSeen = t;
+    notifyListeners();
   }
 
   @override
   void dispose() {
     model.removeListener(_onModel);
     model.selection.removeListener(_onSelection);
+    model.metronome.removeListener(_onTempo);
     _timer?.cancel();
     if (_streaming) output.stop();
     super.dispose();
@@ -319,13 +331,19 @@ class DrummerController extends ChangeNotifier implements DrummerApi {
 
   Song? get _song => model.currentSong;
 
+  /// The tempo being played: the metronome's, shared by both (set from the
+  /// song's own when it opens; changing it here or there changes both).
   @override
-  double get bpm {
-    final t = int.tryParse(
-      RegExp(r'\d+').stringMatch(_song?.tempo ?? '') ?? '',
-    );
-    return (t ?? 90).clamp(40, 240).toDouble();
-  }
+  double get bpm => model.metronome.bpm.clamp(40, 240).toDouble();
+
+  @override
+  int? get songBpm => model.metronome.songBpm;
+
+  @override
+  void setBpm(int bpm) => model.metronome.setBpm(bpm);
+
+  @override
+  void resetTempo() => model.metronome.resetToSong();
 
   Meter get meter {
     final m = Meter.of(_song?.timeSignature ?? '');

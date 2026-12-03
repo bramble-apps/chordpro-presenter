@@ -21,11 +21,29 @@ class Metronome extends ChangeNotifier {
   static const minBpm = 30;
   static const maxBpm = 280;
 
+  /// The tempo in the song's own settings (null: it has none). [bpm] is the
+  /// tempo being played, shared by the metronome and the drummer: changing
+  /// it doesn't change the song, and [resetToSong] goes back to this.
+  int? songBpm;
+
+  /// The tempo was changed away from the song's own.
+  bool get tempoChanged => songBpm != null && bpm != songBpm;
+
+  void resetToSong() {
+    final t = songBpm;
+    if (t != null) setBpm(t);
+  }
+
   /// Uses the song's tempo ("90", "90 bpm") and time ("6/8") when present.
   void setFromSong(String tempo, String timeSignature) {
     final t = int.tryParse(RegExp(r'\d+').stringMatch(tempo) ?? '');
     final n = int.tryParse(timeSignature.split('/').first.trim());
     var changed = false;
+    final own = t != null && t >= minBpm && t <= maxBpm ? t : null;
+    if (own != songBpm) {
+      songBpm = own;
+      changed = true;
+    }
     if (t != null && t >= minBpm && t <= maxBpm && t != bpm) {
       bpm = t;
       changed = true;

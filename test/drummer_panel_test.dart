@@ -204,6 +204,21 @@ void main() {
     expect(find.text('Time'), findsNothing);
   });
 
+  testWidgets('tempo: slower and faster, and back to the song’s', (
+    tester,
+  ) async {
+    final d = await pumpPanel(tester, window: const Size(800, 1000));
+    expect(find.byTooltip('Back to the song’s tempo (92 BPM)'), findsNothing);
+    await tester.tap(find.byTooltip('Faster'));
+    await tester.pump();
+    expect(d.bpm, 93);
+    expect(find.text('93 BPM'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back to the song’s tempo (92 BPM)'));
+    await tester.pump();
+    expect(d.bpm, 92);
+    expect(find.byTooltip('Back to the song’s tempo (92 BPM)'), findsNothing);
+  });
+
   testWidgets('kit pieces mute and unmute', (tester) async {
     final d = await pumpPanel(tester);
     expect(find.byTooltip('Percussion (muted)'), findsOneWidget);
@@ -293,7 +308,8 @@ void main() {
     await pumpPanel(tester, window: const Size(344, 740));
     expect(tester.takeException(), isNull);
     var r = tester.getRect(find.byKey(const ValueKey('panel')));
-    expect(r.width, 300);
+    // (the Pads panel's width, less the window's margins: 344 − 2 × 16)
+    expect(r.width, 312);
     expect(r.left, greaterThanOrEqualTo(16));
     // A short window: scales down inside, nothing overflows.
     await pumpPanel(tester, window: const Size(344, 420));
@@ -476,7 +492,7 @@ FakeDrummer _drummerFor(String state) {
 /// Panels side by side, each in its theme and on its background, with the
 /// theme's name over it.
 Future<void> _sheet(WidgetTester tester, String path, List<_Cell> cells) async {
-  const cell = Size(332, 624);
+  const cell = Size(396, 624);
   final cols = cells.length < 7 ? cells.length : 7;
   final rows = (cells.length / cols).ceil();
   tester.view.physicalSize = Size(cell.width * cols, cell.height * rows);

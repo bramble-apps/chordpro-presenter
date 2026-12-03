@@ -108,6 +108,18 @@ class FakeDrummer extends ChangeNotifier implements DrummerApi {
   int bar = 0;
   @override
   double bpm = 92;
+  @override
+  int? songBpm = 92;
+  @override
+  void setBpm(int v) {
+    bpm = v.toDouble();
+    notifyListeners();
+  }
+
+  @override
+  void resetTempo() {
+    if (songBpm != null) setBpm(songBpm!);
+  }
 
   final selected = <int>[];
   int fills = 0;

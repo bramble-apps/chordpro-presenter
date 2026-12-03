@@ -960,6 +960,26 @@ void main() {
     });
   });
 
+  test('one tempo shared with the metronome, reset to the song’s', () async {
+    final (model, d, _, _, _) = await _setUp();
+    expect(d.bpm, 120);
+    expect(d.songBpm, 120);
+    var heard = 0;
+    d.addListener(() => heard++);
+    d.setBpm(126);
+    expect(model.metronome.bpm, 126, reason: 'the metronome follows');
+    expect(d.bpm, 126);
+    expect(heard, greaterThan(0), reason: 'the panel hears it');
+    model.metronome.setBpm(110);
+    expect(d.bpm, 110, reason: 'and the drummer follows the metronome');
+    expect(model.metronome.tempoChanged, isTrue);
+    d.resetTempo();
+    expect(d.bpm, 120);
+    expect(model.metronome.tempoChanged, isFalse);
+    // the song itself was never changed
+    expect(model.currentSong!.tempo, '120');
+  });
+
   group('following the song', () {
     test('tapping a part in the panel while stopped starts on it', () async {
       final (_, d, _, _, _) = await _setUp();
