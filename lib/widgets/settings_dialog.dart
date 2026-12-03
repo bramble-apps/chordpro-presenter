@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'ui_scale.dart';
 import '../format.dart';
 import '../gospelizer.dart';
 import '../state.dart';
@@ -161,6 +162,8 @@ class SettingsDialog extends StatelessWidget {
                   onChanged: (v) =>
                       model.updateSettings((s) => s.themeMusic = v ?? true),
                 ),
+                heading('UI size'),
+                _UiSize(model: model),
                 heading('Sidebar'),
                 SegmentedButton<bool>(
                   segments: const [
@@ -649,3 +652,66 @@ class GospelizerSettings extends StatelessWidget {
     );
   }
 }
+
+/// Settings > UI size: the whole interface from 50 % to 300 %. The slider
+/// shows the size while it's dragged and applies it on letting go (so the
+/// dialog doesn't grow under the finger mid-drag); − and + step 10 %.
+class _UiSize extends StatefulWidget {
+  final PresenterModel model;
+  const _UiSize({required this.model});
+
+  @override
+  State<_UiSize> createState() => _UiSizeState();
+}
+
+class _UiSizeState extends State<_UiSize> {
+  double? _dragging;
+
+  void _set(double v) {
+    final k = (v.clamp(uiScaleMin, uiScaleMax) * 10).round() / 10;
+    setState(() => _dragging = null);
+    widget.model.updateSettings((s) => s.uiScale = k);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final saved = widget.model.settings.uiScale;
+    final v = _dragging ?? saved;
+    final pct = '${(v * 100).round()} %';
+    return Row(
+      children: [
+        IconButton(
+          tooltip: 'Smaller',
+          onPressed: saved > uiScaleMin ? () => _set(saved - 0.1) : null,
+          icon: const Icon(BrambleIcons.minus),
+        ),
+        Expanded(
+          child: Slider(
+            value: v,
+            min: uiScaleMin,
+            max: uiScaleMax,
+            divisions: 25,
+            label: pct,
+            onChanged: (x) => setState(() => _dragging = x),
+            onChangeEnd: _set,
+          ),
+        ),
+        IconButton(
+          tooltip: 'Larger',
+          onPressed: saved < uiScaleMax ? () => _set(saved + 0.1) : null,
+          icon: const Icon(BrambleIcons.plus),
+        ),
+        SizedBox(
+          width: 52,
+          child: Text(pct, textAlign: TextAlign.end),
+        ),
+        IconButton(
+          tooltip: 'Back to 100 %',
+          onPressed: (saved - 1).abs() > 0.001 ? () => _set(1) : null,
+          icon: const Icon(BrambleIcons.arrowCounterClockwise),
+        ),
+      ],
+    );
+  }
+}
+

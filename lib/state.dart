@@ -508,6 +508,9 @@ class AppSettings {
   /// Pure black backgrounds in dark mode (OLED screens).
   bool oled = false;
 
+  /// The whole interface's size, 0.5–3 (Settings > UI size).
+  double uiScale = 1.0;
+
   /// E-ink look: black and white, no animations, lists turn pages.
   bool eink = false;
 
@@ -641,6 +644,7 @@ class AppSettings {
     'uiStyle': uiStyle.name,
     'mode': mode.name,
     'oled': oled,
+    'uiScale': uiScale,
     'eink': eink,
     'themeMusic': themeMusic,
     'sheetCrop': sheetCrop,
@@ -702,6 +706,10 @@ class AppSettings {
     uiStyle = UiStyle.values.asNameMap()[j['uiStyle']] ?? uiStyle;
     mode = ThemeModeSetting.values.asNameMap()[j['mode']] ?? mode;
     oled = j['oled'] as bool? ?? oled;
+    uiScale = ((j['uiScale'] as num?)?.toDouble() ?? uiScale).clamp(
+      0.5,
+      3.0,
+    );
     eink = j['eink'] as bool? ?? eink;
     themeMusic = j['themeMusic'] as bool? ?? themeMusic;
     sheetCrop = j['sheetCrop'] as bool? ?? sheetCrop;

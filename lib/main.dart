@@ -10,6 +10,7 @@ import 'cloud_sync.dart';
 import 'openchords.dart';
 import 'state.dart';
 import 'widgets/sync_dialog.dart';
+import 'widgets/ui_scale.dart';
 import 'eink.dart';
 import 'themes.dart';
 import 'native.dart';
@@ -206,6 +207,7 @@ class BilingualProjectorApp extends StatelessWidget {
                 ),
               );
             }
+            child = UiScale(scale: s.uiScale, child: child);
             return kIsWeb ? child : DesktopWindowFrame(child: child);
           },
         );
