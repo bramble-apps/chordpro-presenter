@@ -9,7 +9,9 @@ import '../themes.dart';
 import 'sidebar_icon.dart';
 import '../eink.dart';
 import '../bramble_icons.dart';
+import '../drummer/api.dart' show DrumPiece;
 import 'dialog_buttons.dart';
+import 'drum_piece_icon.dart';
 
 /// Appearance and layout settings.
 class SettingsDialog extends StatelessWidget {
@@ -261,6 +263,16 @@ class SettingsDialog extends StatelessWidget {
                         value: s.showPads,
                         onChanged: (v) =>
                             model.updateSettings((s) => s.showPads = v),
+                      ),
+                      SwitchListTile(
+                        secondary: const DrumPieceIcon(DrumPiece.snare),
+                        title: const Text('Drummer'),
+                        subtitle: const Text(
+                          'Drums that follow the song’s parts',
+                        ),
+                        value: s.showDrummer,
+                        onChanged: (v) =>
+                            model.updateSettings((s) => s.showDrummer = v),
                       ),
                       if (gospelizerEnabled)
                         SwitchListTile(

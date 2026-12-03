@@ -11,8 +11,8 @@ import '../bramble_icons.dart';
 
 /// The app's drummer, or null while there is none (the toolbar button and
 /// the panel then stay hidden).
-// WIRE (main session): `model.settings.showDrummer ? model.drummer : null`
-DrummerApi? drummerOf(PresenterModel model) => null;
+DrummerApi? drummerOf(PresenterModel model) =>
+    model.settings.showDrummer || model.drummer.playing ? model.drummer : null;
 
 /// The drummer (Echoes' Session Drummer): style and kit, the song's parts,
 /// the Groove pad or its Details sliders, kit pieces, fills and volume. A
