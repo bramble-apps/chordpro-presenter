@@ -221,15 +221,11 @@ class SettingsDialog extends StatelessWidget {
                 const SizedBox(height: 12),
                 const _Heading('Buttons', einkOnly: true),
                 // Collapsed until opened.
-                Card.outlined(
-                  margin: EdgeInsets.zero,
-                  clipBehavior: Clip.antiAlias,
-                  child: ExpansionTile(
-                    title: const Text('Quick buttons'),
-                    subtitle: const Text('Shown in the bottom bar'),
-                    shape: const Border(),
-                    collapsedShape: const Border(),
-                    children: [
+                SettingsGroup(
+                  icon: BrambleIcons.lightning,
+                  title: 'Quick buttons',
+                  subtitle: 'Shown in the bottom bar',
+                  children: [
                       SwitchListTile(
                         secondary: const Icon(BrambleIcons.timer),
                         title: const Text('Metronome'),
@@ -298,8 +294,7 @@ class SettingsDialog extends StatelessWidget {
                         onChanged: (v) =>
                             model.updateSettings((s) => s.showPlayer = v),
                       ),
-                    ],
-                  ),
+                  ],
                 ),
                 if (gospelizerEnabled) ...[
                   const SizedBox(height: 8),
@@ -308,39 +303,27 @@ class SettingsDialog extends StatelessWidget {
                 // Next to Quick buttons: both arrange the app's buttons.
                 if (onCustomizeToolbar != null) ...[
                   const SizedBox(height: 8),
-                  Card.outlined(
-                    margin: EdgeInsets.zero,
-                    clipBehavior: Clip.antiAlias,
-                    child: ListTile(
-                      title: const Text('Customize toolbar'),
-                      subtitle: const Text(
+                  SettingsLink(
+                    icon: BrambleIcons.slidersHorizontal,
+                    title: 'Customize toolbar',
+                    subtitle:
                         'Reorder the top buttons, or put some in its ⋯ menu',
-                      ),
-                      trailing: const Icon(BrambleIcons.caretRight),
-                      onTap: () {
-                        Navigator.pop(context);
-                        onCustomizeToolbar!();
-                      },
-                    ),
+                    onTap: () {
+                      Navigator.pop(context);
+                      onCustomizeToolbar!();
+                    },
                   ),
                 ],
                 heading('Sharing'),
-                Card.outlined(
-                  margin: EdgeInsets.zero,
-                  clipBehavior: Clip.antiAlias,
-                  child: ListTile(
-                    leading: const Icon(BrambleIcons.shareNetwork),
-                    title: const Text('OpenChords'),
-                    subtitle: Text(
-                      model.openChordsLinks.isEmpty
-                          ? 'Share setlists and songs with any '
-                                'OpenChords-compatible app'
-                          : '${model.openChordsLinks.length} shared · '
-                                'links, sync and your OpenChords ID',
-                    ),
-                    trailing: const Icon(BrambleIcons.caretRight),
-                    onTap: () => showOpenChordsSettings(context, model),
-                  ),
+                SettingsLink(
+                  icon: BrambleIcons.shareNetwork,
+                  title: 'OpenChords',
+                  subtitle: model.openChordsLinks.isEmpty
+                      ? 'Share setlists and songs with any '
+                            'OpenChords-compatible app'
+                      : '${model.openChordsLinks.length} shared · '
+                            'links, sync and your OpenChords ID',
+                  onTap: () => showOpenChordsSettings(context, model),
                 ),
               ],
             ),
@@ -606,15 +589,10 @@ class GospelizerSettings extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = model.settings;
     final song = model.currentSong;
-    return Card.outlined(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      child: ExpansionTile(
-        leading: const Icon(BrambleIcons.sparkle),
-        title: const Text('Gospelizer'),
-        subtitle: const Text('Gospel passing chords between the song’s own'),
-        shape: const Border(),
-        collapsedShape: const Border(),
+    return SettingsGroup(
+        icon: BrambleIcons.sparkle,
+        title: 'Gospelizer',
+        subtitle: 'Gospel passing chords between the song’s own',
         children: [
           if (song != null)
             SwitchListTile(
@@ -648,10 +626,101 @@ class GospelizerSettings extends StatelessWidget {
             onChanged: model.setGospelKeep,
           ),
         ],
+    );
+  }
+}
+
+/// A settings row in its own card: icon, title, grey subtitle, and the
+/// same small grey chevron as [SettingsGroup]'s (so every row lines up).
+class SettingsLink extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+  const SettingsLink({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => Card.outlined(
+    margin: EdgeInsets.zero,
+    clipBehavior: Clip.antiAlias,
+    child: ListTile(
+      leading: Icon(icon),
+      title: Text(title),
+      subtitle: _subtitle(context, subtitle),
+      trailing: _chevron(context, BrambleIcons.caretRight),
+      onTap: onTap,
+    ),
+  );
+}
+
+/// A settings card that opens to show [children]: laid out as
+/// [SettingsLink], its chevron turning down → up.
+class SettingsGroup extends StatefulWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final List<Widget> children;
+  const SettingsGroup({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.children,
+  });
+
+  @override
+  State<SettingsGroup> createState() => _SettingsGroupState();
+}
+
+class _SettingsGroupState extends State<SettingsGroup> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final on = Theme.of(context).colorScheme.onSurface;
+    return Card.outlined(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: ExpansionTile(
+        leading: Icon(widget.icon),
+        title: Text(widget.title),
+        subtitle: _subtitle(context, widget.subtitle),
+        // (ExpansionTile colours its title and icon with the accent while
+        // open; a settings row keeps the plain colours)
+        textColor: on,
+        collapsedTextColor: on,
+        iconColor: Theme.of(context).listTileTheme.iconColor,
+        collapsedIconColor: Theme.of(context).listTileTheme.iconColor,
+        trailing: AnimatedRotation(
+          turns: _open ? 0.5 : 0,
+          duration: const Duration(milliseconds: 200),
+          child: _chevron(context, BrambleIcons.caretDown),
+        ),
+        onExpansionChanged: (v) => setState(() => _open = v),
+        shape: const Border(),
+        collapsedShape: const Border(),
+        children: widget.children,
       ),
     );
   }
 }
+
+Widget _subtitle(BuildContext context, String text) => Text(
+  text,
+  style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+);
+
+Widget _chevron(BuildContext context, IconData icon) => Icon(
+  icon,
+  size: 20,
+  color: Theme.of(context).colorScheme.onSurfaceVariant,
+);
 
 /// Settings > UI size: the whole interface at any whole percentage from 50
 /// to 300. The slider shows the size while it's dragged and applies it on
