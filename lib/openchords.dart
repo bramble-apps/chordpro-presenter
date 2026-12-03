@@ -28,9 +28,10 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:http/http.dart' as http;
 
+import 'browser.dart' show localServer;
 import 'chordpro.dart';
 import 'gospelizer.dart';
 import 'music.dart';
@@ -926,6 +927,60 @@ class OpenChordsException implements Exception {
   String toString() => message;
 }
 
+/// The web app's requests to OpenChords: browsers ask the server first
+/// whether they may (an OPTIONS request), and OpenChords answers that with
+/// 401, so the browser never sends the login. The desktop apps (the web app
+/// in a window) have their local server (tools/serve.py) send it instead,
+/// as WebDAV does; where there is no local server, it goes directly.
+class LocalServerClient extends http.BaseClient {
+  final http.Client _direct = http.Client();
+  bool? _hasServer;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    if (_hasServer != false) {
+      final body = await request.finalize().toBytes();
+      try {
+        final j = await localServer(
+          'dav',
+          post: {
+            'method': request.method,
+            'url': request.url.toString(),
+            'headers': request.headers,
+            'body': base64Encode(body),
+          },
+        ) as Map;
+        _hasServer = true;
+        final status = (j['status'] as num).toInt();
+        if (status == 0) {
+          throw http.ClientException('${j['error'] ?? 'no connection'}');
+        }
+        final bytes = base64Decode(j['body'] as String? ?? '');
+        return http.StreamedResponse(
+          Stream.value(bytes),
+          status,
+          contentLength: bytes.length,
+          request: request,
+          headers: {
+            for (final e in ((j['headers'] as Map?) ?? const {}).entries)
+              '${e.key}'.toLowerCase(): '${e.value}',
+          },
+        );
+      } on http.ClientException {
+        rethrow;
+      } catch (_) {
+        if (_hasServer == true) rethrow;
+        _hasServer = false;
+      }
+      final copy = http.Request(request.method, request.url)
+        ..headers.addAll(request.headers)
+        ..bodyBytes = body;
+      return _direct.send(copy);
+    }
+    return _direct.send(request);
+  }
+}
+
 /// Talks to the OpenChords server (this app's login; a token kept until
 /// the server turns it down).
 class OpenChordsClient {
@@ -944,7 +999,7 @@ class OpenChordsClient {
     this.password = _password,
     this.deviceId = '',
     this.base = openChordsApi,
-  }) : _http = client ?? http.Client();
+  }) : _http = client ?? (kIsWeb ? LocalServerClient() : http.Client());
 
   Future<String> _login() async {
     final r = await _http.post(
