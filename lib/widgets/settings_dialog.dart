@@ -653,9 +653,11 @@ class GospelizerSettings extends StatelessWidget {
   }
 }
 
-/// Settings > UI size: the whole interface from 50 % to 300 %. The slider
-/// shows the size while it's dragged and applies it on letting go (so the
-/// dialog doesn't grow under the finger mid-drag); − and + step 10 %.
+/// Settings > UI size: the whole interface at any whole percentage from 50
+/// to 300. The slider shows the size while it's dragged and applies it on
+/// letting go (so the dialog doesn't grow under the finger mid-drag); the box
+/// takes a typed percentage (applied on Enter or leaving it); − and + step
+/// 10 %.
 class _UiSize extends StatefulWidget {
   final PresenterModel model;
   const _UiSize({required this.model});
@@ -666,18 +668,45 @@ class _UiSize extends StatefulWidget {
 
 class _UiSizeState extends State<_UiSize> {
   double? _dragging;
+  final _typed = TextEditingController();
+  final _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() {
+      if (!_focus.hasFocus) _apply(_typed.text);
+    });
+  }
+
+  @override
+  void dispose() {
+    _typed.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
 
   void _set(double v) {
-    final k = (v.clamp(uiScaleMin, uiScaleMax) * 10).round() / 10;
+    final k = (v.clamp(uiScaleMin, uiScaleMax) * 100).round() / 100;
     setState(() => _dragging = null);
     widget.model.updateSettings((s) => s.uiScale = k);
+  }
+
+  void _apply(String text) {
+    final n = int.tryParse(text.replaceAll('%', '').trim());
+    if (n == null) {
+      setState(() {}); // (back to the saved size)
+      return;
+    }
+    _set(n / 100);
   }
 
   @override
   Widget build(BuildContext context) {
     final saved = widget.model.settings.uiScale;
     final v = _dragging ?? saved;
-    final pct = '${(v * 100).round()} %';
+    final pct = (v * 100).round();
+    if (!_focus.hasFocus) _typed.text = '$pct';
     return Row(
       children: [
         IconButton(
@@ -690,8 +719,7 @@ class _UiSizeState extends State<_UiSize> {
             value: v,
             min: uiScaleMin,
             max: uiScaleMax,
-            divisions: 25,
-            label: pct,
+            label: '$pct %',
             onChanged: (x) => setState(() => _dragging = x),
             onChangeEnd: _set,
           ),
@@ -702,8 +730,19 @@ class _UiSizeState extends State<_UiSize> {
           icon: const Icon(BrambleIcons.plus),
         ),
         SizedBox(
-          width: 52,
-          child: Text(pct, textAlign: TextAlign.end),
+          width: 76,
+          child: TextField(
+            key: const ValueKey('ui-size-percent'),
+            controller: _typed,
+            focusNode: _focus,
+            keyboardType: TextInputType.number,
+            textAlign: TextAlign.end,
+            decoration: const InputDecoration(
+              isDense: true,
+              suffixText: ' %',
+            ),
+            onSubmitted: _apply,
+          ),
         ),
         IconButton(
           tooltip: 'Back to 100 %',
@@ -714,4 +753,3 @@ class _UiSizeState extends State<_UiSize> {
     );
   }
 }
-

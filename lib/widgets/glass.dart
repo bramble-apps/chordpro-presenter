@@ -89,8 +89,15 @@ void _bands(
       final (o0, f0) = rows[k];
       final (o1, f1) = rows[k + 1];
       final a = q + n * o0, b = q + n * o1, a2 = q2 + n2 * o0, b2 = q2 + n2 * o1;
-      final ca = f0(n), cb = f1(n), ca2 = f0(n2), cb2 = f1(n2);
+      var ca = f0(n), cb = f1(n), ca2 = f0(n2), cb2 = f1(n2);
       if (ca.a == 0 && cb.a == 0 && ca2.a == 0 && cb2.a == 0) continue;
+      // (a transparent end takes the colour it fades from: the web renderer blends vertex
+      // colours unpremultiplied, so transparent *black* turned a white fade grey, a dark ring)
+      Color clearOf(Color c, Color other) => c.a == 0 ? other.withValues(alpha: 0) : c;
+      ca = clearOf(ca, cb);
+      cb = clearOf(cb, ca);
+      ca2 = clearOf(ca2, cb2);
+      cb2 = clearOf(cb2, ca2);
       pos.addAll([a, b, a2, b, b2, a2]);
       col.addAll([ca, cb, ca2, cb, cb2, ca2]);
     }
@@ -104,6 +111,25 @@ void _bands(
 }
 
 const _clear = Color(0x00000000);
+
+/// Prominent glass's rim (Apple's tinted Done button): a bright edge all round just inside,
+/// strongest at the lit corners (top left, bottom right), soft over two points.
+void paintProminentRim(Canvas c, Rect r, double radius) {
+  const dir = Offset(-math.sqrt1_2, -math.sqrt1_2);
+  _bands(c, _outline(r, radius), [
+    (0, (_) => const Color(0x00FFFFFF)),
+    (
+      -0.75,
+      (n) => Color.fromARGB(
+        ((0.28 + 0.42 * (n.dx * dir.dx + n.dy * dir.dy).abs()) * 255).round(),
+        255,
+        255,
+        255,
+      ),
+    ),
+    (-2.25, (_) => const Color(0x00FFFFFF)),
+  ]);
+}
 
 /// The rim lit at 45° (glass.rs: both lit corners, white at up to 42 %, soft outside,
 /// brightest on the edge, gone a point inside) and the hairline edge, over everything else.
@@ -417,7 +443,11 @@ class _GlassSurfaceState extends State<GlassSurface>
             press: look,
             glow: _glow,
           ),
-          foregroundPainter: _RimPainter(light: light, radius: widget.radius),
+          foregroundPainter: _RimPainter(
+            light: light,
+            radius: widget.radius,
+            prominent: widget.color != null,
+          ),
           child: widget.child,
         ),
       ),
@@ -532,6 +562,19 @@ class _GlassPainter extends CustomPainter {
         RRect.fromRectAndRadius(r, Radius.circular(rad)),
         Paint()..color = c.withValues(alpha: tint),
       );
+      // prominent glass's sheen: lighter at the top, easing out by the middle
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(r, Radius.circular(rad)),
+        Paint()
+          ..shader = ui.Gradient.linear(
+            r.topCenter,
+            r.center,
+            [
+              const Color(0x2EFFFFFF),
+              const Color(0x00FFFFFF),
+            ],
+          ),
+      );
     }
     final p = press;
     if (p != null) {
@@ -568,17 +611,26 @@ class _EdgesPainter extends CustomPainter {
 }
 
 class _RimPainter extends CustomPainter {
-  _RimPainter({required this.light, required this.radius});
+  _RimPainter({
+    required this.light,
+    required this.radius,
+    this.prominent = false,
+  });
   final bool light;
   final double? radius;
+  final bool prominent;
 
   @override
-  void paint(Canvas canvas, Size size) =>
-      paintGlassRim(canvas, Offset.zero & size, _radiusFor(radius, size), light);
+  void paint(Canvas canvas, Size size) {
+    final r = Offset.zero & size;
+    final rad = _radiusFor(radius, size);
+    if (prominent) paintProminentRim(canvas, r, rad);
+    paintGlassRim(canvas, r, rad, light);
+  }
 
   @override
   bool shouldRepaint(_RimPainter old) =>
-      old.light != light || old.radius != radius;
+      old.light != light || old.radius != radius || old.prominent != prominent;
 }
 
 /// Echoes' button pill: Logic's 32 × 28 pt rounded pill centred in a button's 40 pt cell (a

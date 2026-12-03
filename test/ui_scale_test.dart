@@ -1,4 +1,6 @@
+import 'package:bilingual_projector/browser.dart';
 import 'package:bilingual_projector/state.dart';
+import 'package:bilingual_projector/widgets/settings_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -32,6 +34,32 @@ void main() {
     );
     model.updateSettings((s) => s.uiScale = 1);
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('any percentage can be typed, kept within 50–300', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    KeyValueStore.memory.clear();
+    final model = PresenterModel();
+    await model.load();
+    await tester.pumpWidget(
+      MaterialApp(home: Scaffold(body: SettingsDialog(model: model))),
+    );
+    await tester.pumpAndSettle();
+    final box = find.byKey(const ValueKey('ui-size-percent'));
+    await tester.ensureVisible(box);
+    await tester.enterText(box, '137');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(model.settings.uiScale, 1.37);
+    await tester.enterText(box, '999');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(model.settings.uiScale, 3);
+    model.updateSettings((s) => s.uiScale = 1);
   });
 
   test('saved, and kept within 50–300 %', () {
