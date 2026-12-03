@@ -362,6 +362,23 @@ void main() {
     });
   });
 
+  test('kits are 16-bit and the brush sweep swells in (no scrape)', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final bytes = await rootBundle.load('assets/drums/speakeasy.drk');
+    expect(String.fromCharCodes(bytes.buffer.asUint8List(0, 4)), 'DRK2');
+    final sweep = readPack(bytes, 32000)[Drum.brushSweep]!.first.data;
+    double rms(int from, int to) {
+      var s = 0.0;
+      for (var i = from; i < to; i++) {
+        s += sweep[i] * sweep[i];
+      }
+      return s / (to - from);
+    }
+    // the first 20 ms are far quieter than the stroke a third of a second in
+    expect(rms(0, 640), lessThan(rms(9600, 12800) * 0.05));
+    expect(sweep.length / 32000, greaterThan(1.2));
+  });
+
   group('following the song', () {
     test('tapping a part in the panel while stopped starts on it', () async {
       final (_, d, _, _, _) = await _setUp();

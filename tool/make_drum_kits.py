@@ -10,12 +10,14 @@ open-licence recordings in Bramble Studio's sound library
   perc       hand percussion from Virtuosity Drums / VSCO 2 (CC0) and a clap
              from VCSL (CC0), shared by every kit
 
-Each hit is trimmed, faded, made mono at 32 kHz and stored as 8-bit mu-law
-(lib/drummer/kit_sounds.dart reads it). Needs ffmpeg.
+Each hit is trimmed, faded, made mono at 32 kHz and stored as 16-bit PCM
+(lib/drummer/kit_sounds.dart reads it; 8-bit mu-law made quiet tails, ghost
+notes and brushes gritty). Needs ffmpeg.
 
-Pack format (little endian): b'DRK1', u16 count, then per sound:
+Pack format (little endian): b'DRK2', u16 count, then per sound:
   u8 name length, name (ASCII, a Drum enum name), u8 level (velocity the
-  layer was played at, 1..127), u32 rate, u32 frames, frames bytes mu-law.
+  layer was played at, 1..127), u32 rate, u32 frames, frames x i16 PCM.
+(DRK1, the old format, had one mu-law byte per frame.)
 """
 import os
 import re
@@ -33,7 +35,7 @@ RATE = 32000
 # Longest kept, in seconds.
 LENGTH = {
     'kick': 0.55, 'snare': 0.6, 'sideStick': 0.3, 'rimshot': 0.6,
-    'brushTap': 0.45, 'brushSweep': 0.7, 'hatClosed': 0.22, 'hatPedal': 0.25,
+    'brushTap': 0.45, 'brushSweep': 1.4, 'hatClosed': 0.22, 'hatPedal': 0.25,
     'hatHalf': 0.5, 'hatOpen': 1.0, 'ride': 1.6, 'rideBell': 1.4,
     'crash': 2.2, 'crash2': 2.0, 'tomHigh': 0.7, 'tomMid': 0.75,
     'tomFloor': 0.9, 'tambourine': 0.45, 'shaker': 0.25, 'cowbell': 0.4,
@@ -101,10 +103,8 @@ def trim(x, seconds):
     return x
 
 
-def mulaw(x):
-    x = np.clip(x, -1, 1)
-    y = np.sign(x) * np.log1p(255 * np.abs(x)) / np.log1p(255)
-    return ((y + 1) / 2 * 255).round().astype(np.uint8)
+def pcm16(x):
+    return (np.clip(x, -1, 1) * 32767).round().astype('<i2')
 
 
 def write_pack(name, sounds):
@@ -113,14 +113,14 @@ def write_pack(name, sounds):
     peaks = {}
     for drum, _, x in sounds:
         peaks[drum] = max(peaks.get(drum, 0), float(np.max(np.abs(x))))
-    out = bytearray(b'DRK1')
+    out = bytearray(b'DRK2')
     out += struct.pack('<H', len(sounds))
     for drum, level, x in sounds:
         x = x * (0.9 / (peaks[drum] or 1))
         d = drum.encode()
         out += struct.pack('<B', len(d)) + d
         out += struct.pack('<BII', level, RATE, len(x))
-        out += mulaw(x).tobytes()
+        out += pcm16(x).tobytes()
     os.makedirs(OUT, exist_ok=True)
     path = os.path.join(OUT, f'{name}.drk')
     open(path, 'wb').write(out)
@@ -138,7 +138,13 @@ def sfz_kit(sfz, spec):
                 else:
                     sample, gain = pick(regions, note, vel, t)
                 x = decode(os.path.join(ROOT, sample)) * 10 ** (gain / 20)
-                sounds.append((drum, level, trim(x, LENGTH[drum])))
+                x = trim(x, LENGTH[drum])
+                if drum == 'brushSweep':
+                    # a swell, not a scrape: it starts mid-stroke, so fade it
+                    # in (the groove overlaps one every two beats)
+                    n = min(len(x), int(0.18 * RATE))
+                    x[:n] *= (0.5 - 0.5 * np.cos(np.linspace(0, np.pi, n)))
+                sounds.append((drum, level, x))
     return sounds
 
 

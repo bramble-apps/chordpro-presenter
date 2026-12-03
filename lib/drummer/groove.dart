@@ -470,9 +470,10 @@ void _groove(BarSpec spec, Perf perf, DrumRng rng, _Bar b) {
     }
   }
 
-  // Brushes: the sweep on every beat (circles), taps between when busy.
+  // Brushes: the sweep keeps circling (a long swell every two beats, each
+  // fading in over the last), taps between when busy.
   if (st.brush) {
-    for (var i = 0; i < math.min(fillFrom, n); i += m.group == 6 ? 6 : 4) {
+    for (var i = 0; i < math.min(fillFrom, n); i += m.group == 6 ? 6 : 8) {
       b.hit(i, Drum.brushSweep, (62 + 14 * loud) * (i == 0 ? 1.05 : 1));
     }
   }

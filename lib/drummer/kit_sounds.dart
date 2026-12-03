@@ -117,11 +117,13 @@ final Float32List _ulawTable = Float32List.fromList([
 /// Reads a pack ([bytes] of a .drk file) into sounds at [rate].
 Map<Drum, List<DrumSound>> readPack(ByteData bytes, int rate) {
   final out = <Drum, List<DrumSound>>{};
-  if (bytes.lengthInBytes < 6 ||
-      String.fromCharCodes([for (var i = 0; i < 4; i++) bytes.getUint8(i)]) !=
-          'DRK1') {
-    return out;
-  }
+  if (bytes.lengthInBytes < 6) return out;
+  final magic = String.fromCharCodes([
+    for (var i = 0; i < 4; i++) bytes.getUint8(i),
+  ]);
+  // DRK2: 16-bit samples; DRK1 (older packs): 8-bit mu-law.
+  if (magic != 'DRK2' && magic != 'DRK1') return out;
+  final pcm = magic == 'DRK2';
   final count = bytes.getUint16(4, Endian.little);
   final names = Drum.values.asNameMap();
   var p = 6;
@@ -136,10 +138,17 @@ Map<Drum, List<DrumSound>> readPack(ByteData bytes, int rate) {
     final frames = bytes.getUint32(p + 5, Endian.little);
     p += 9;
     final src = Float32List(frames);
-    for (var i = 0; i < frames; i++) {
-      src[i] = _ulawTable[bytes.getUint8(p + i)];
+    if (pcm) {
+      for (var i = 0; i < frames; i++) {
+        src[i] = bytes.getInt16(p + 2 * i, Endian.little) / 32768;
+      }
+      p += 2 * frames;
+    } else {
+      for (var i = 0; i < frames; i++) {
+        src[i] = _ulawTable[bytes.getUint8(p + i)];
+      }
+      p += frames;
     }
-    p += frames;
     final drum = names[name];
     if (drum == null) continue;
     (out[drum] ??= []).add(DrumSound(level, resample(src, srcRate, rate)));
