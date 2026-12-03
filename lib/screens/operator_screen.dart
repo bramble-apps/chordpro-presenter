@@ -25,6 +25,9 @@ import '../widgets/chord_sheet.dart';
 import '../widgets/song_swipe.dart';
 import '../widgets/sticky_note.dart';
 import '../widgets/pad_panel.dart';
+import '../widgets/drummer_panel.dart';
+import '../widgets/drum_piece_icon.dart';
+import '../drummer/api.dart';
 import '../widgets/tuner_panel.dart';
 import '../widgets/floating_panel.dart';
 import '../widgets/media_pip.dart';
@@ -172,6 +175,7 @@ class _OperatorScreenState extends State<OperatorScreen>
     _showFormat = ui.uiValue<bool>('op.format') ?? false;
     _tunerOpen = ui.uiValue<bool>('op.tuner') ?? false;
     _padsOpen = ui.uiValue<bool>('op.pads') ?? false;
+    _drumsOpen = ui.uiValue<bool>('op.drums') ?? false;
     mediaPaneOpen.value = ui.uiValue<bool>('op.media') ?? mediaPaneOpen.value;
     if (ui.uiValue<num>('op.mediaHeight') case final h?) {
       mediaPaneHeight.value = h.toDouble();
@@ -188,6 +192,7 @@ class _OperatorScreenState extends State<OperatorScreen>
       ..setUi('op.format', _showFormat)
       ..setUi('op.tuner', _tunerOpen)
       ..setUi('op.pads', _padsOpen)
+      ..setUi('op.drums', _drumsOpen)
       ..setUi('op.media', mediaPaneOpen.value)
       ..setUi('op.mediaHeight', mediaPaneHeight.value.roundToDouble());
   }
@@ -1051,6 +1056,7 @@ class _OperatorScreenState extends State<OperatorScreen>
                       ],
                       if (_tunerOpen && !_tunerFull) _tuner(),
                       if (_padsOpen && !_padsFull) _padPanel(),
+                      if (_drumsOpen && !_drumsFull) ?_drummerPanel(),
                       if (narrow)
                         Positioned(
                           left: edge,
@@ -1098,6 +1104,7 @@ class _OperatorScreenState extends State<OperatorScreen>
                       // Full screen: over everything (the sidebar button too).
                       if (_tunerOpen && _tunerFull) _tuner(),
                       if (_padsOpen && _padsFull) _padPanel(),
+                      if (_drumsOpen && _drumsFull) ?_drummerPanel(),
                       // Files dragged over the window: where they go.
                       Positioned.fill(
                         child: IgnorePointer(
@@ -1597,6 +1604,57 @@ class _OperatorScreenState extends State<OperatorScreen>
     );
   }
 
+  // ---- Drummer: a floating panel of a fixed size (or full screen); it
+  // keeps playing when closed ----
+
+  bool _drumsOpen = false;
+  bool _drumsFull = false;
+  final _drumsKey = GlobalKey();
+
+  Widget? _drummerPanel() {
+    final drummer = drummerOf(model);
+    if (drummer == null) return null;
+    final panel = KeyedSubtree(
+      key: _drumsKey,
+      child: DrummerPanel(
+        drummer: drummer,
+        songTitle: model.currentSong?.title,
+        fullscreen: _drumsFull,
+        onFullscreen: () => setState(() => _drumsFull = !_drumsFull),
+        onClose: () => setState(() {
+          _drumsOpen = false;
+          _drumsFull = false;
+        }),
+      ),
+    );
+    if (_drumsFull) return Positioned.fill(child: panel);
+    return Positioned.fill(
+      bottom: _einkPanelInset,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          // Never wider than its own size (not even on tablets); smaller
+          // only where it doesn't fit (its inside scales down with it).
+          final w = math.min(DrummerPanel.size.width, box.maxWidth - 32);
+          final h = math.min(DrummerPanel.size.height, box.maxHeight - 32);
+          return FloatingPanel(
+            id: 'drums',
+            freeAspect: true,
+            resizable: false,
+            initialWidth: w,
+            minWidth: w,
+            maxWidth: w,
+            initialHeight: h,
+            minHeight: h,
+            maxHeight: h,
+            start: Alignment.bottomRight,
+            startAbove: _panelStartAbove,
+            child: panel,
+          );
+        },
+      ),
+    );
+  }
+
   /// The toolbar editor: a side pane where the Format pane goes.
   bool _showToolbar = false;
 
@@ -1925,6 +1983,19 @@ class _OperatorScreenState extends State<OperatorScreen>
               _padsFull = false;
             }),
           ),
+        ),
+      ),
+    if (drummerOf(model) case final DrummerApi drummer)
+      ListenableBuilder(
+        listenable: drummer,
+        builder: (context, _) => IconButton(
+          tooltip: drummer.playing ? 'Drummer (playing)' : 'Drummer',
+          isSelected: _drumsOpen || drummer.playing,
+          icon: const DrumPieceIcon(DrumPiece.snare),
+          onPressed: () => setState(() {
+            _drumsOpen = !_drumsOpen;
+            _drumsFull = false;
+          }),
         ),
       ),
     if (gospelizerEnabled &&
