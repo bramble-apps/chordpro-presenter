@@ -85,18 +85,26 @@ void main() {
     expect(tester.binding.hasScheduledFrame, isFalse);
   });
 
-  testWidgets('stopped, a hover opens and closes it once', (tester) async {
+  testWidgets('stopped: closed at rest, held open while hovered', (
+    tester,
+  ) async {
     final d = FakeDrummer();
     await _pump(tester, d);
+    expect(_lift(tester), 0);
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: const Offset(1, 1));
     await mouse.moveTo(tester.getCenter(find.byType(HiHatIcon)));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 210));
-    expect(_lift(tester), greaterThan(0.6));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(_lift(tester), 0);
+    await tester.pumpAndSettle();
+    final open = _lift(tester);
+    expect(open, greaterThan(0.6));
+    // stays open, no bouncing
+    await tester.pump(const Duration(seconds: 2));
+    expect(_lift(tester), open);
     expect(tester.binding.hasScheduledFrame, isFalse);
+    // off: closes
+    await mouse.moveTo(const Offset(1, 1));
+    await tester.pumpAndSettle();
+    expect(_lift(tester), 0);
     await mouse.removePointer();
   });
 

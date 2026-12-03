@@ -1,9 +1,9 @@
 // The drummer's toolbar icon: a hi-hat on its stand, drawn in lines the
 // weight of the icon font's. While the drums play the top cymbal lifts off
 // and comes down onto the bottom one in time, as a drummer's foot works it:
-// closed on each beat, open between. Stopped, it opens and closes once when
-// the pointer comes over it, as the other toolbar icons move on hover. Still
-// on e-ink. (It moves whatever the system's reduced-motion setting: it shows
+// closed on each beat, open between. Stopped, it rests closed, opens when
+// the pointer comes over it and stays open until the pointer moves off (as
+// the other toolbar icons take a pose on hover). Still on e-ink. (It moves whatever the system's reduced-motion setting: it shows
 // the beat, as a metronome's light does, and the desktop app could report
 // reduced motion while the user's animations are on.)
 import 'dart:math' as math;
@@ -26,7 +26,7 @@ class HiHatIcon extends StatefulWidget {
 }
 
 class _HiHatIconState extends State<HiHatIcon>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final Ticker _ticker = createTicker(_frame);
 
   /// How far the top cymbal is up, 0 (closed) .. 1 (open).
@@ -36,19 +36,27 @@ class _HiHatIconState extends State<HiHatIcon>
   int _beat = -1;
   Duration _beatAt = Duration.zero, _now = Duration.zero;
 
-  /// Stopped, the pointer coming over it opens and closes it once (as the
-  /// other toolbar icons move on hover); when that began.
-  Duration? _hoverAt;
-  static const _hoverRun = Duration(milliseconds: 420);
+  /// Stopped, the pointer over it holds it open (as the other toolbar icons
+  /// take a pose on hover): it opens once, stays open, and closes when the
+  /// pointer moves off.
+  late final AnimationController _hold = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 160),
+    reverseDuration: const Duration(milliseconds: 140),
+  )..addListener(_rest);
 
-  void _hover() {
-    if (widget.drummer.playing || isEink(context) || _hoverAt != null) return;
-    if (!_ticker.isActive) {
-      _now = Duration.zero;
-      _ticker.start();
-    }
-    _hoverAt = _now;
+  double get _held => 0.8 * Curves.easeOut.transform(_hold.value);
+
+  void _rest() {
+    if (!_moving) _lift.value = _held;
   }
+
+  void _enter() {
+    if (isEink(context)) return;
+    _hold.forward();
+  }
+
+  void _exit() => _hold.reverse();
 
   @override
   void initState() {
@@ -75,6 +83,7 @@ class _HiHatIconState extends State<HiHatIcon>
   void dispose() {
     widget.drummer.removeListener(_changed);
     _ticker.dispose();
+    _hold.dispose();
     _lift.dispose();
     super.dispose();
   }
@@ -91,34 +100,18 @@ class _HiHatIconState extends State<HiHatIcon>
       _beatAt = _now;
     }
     if (_moving) {
-      _hoverAt = null;
       if (!_ticker.isActive) {
         _now = _beatAt = Duration.zero;
         _ticker.start();
       }
-    } else if (_hoverAt == null) {
+    } else {
       if (_ticker.isActive) _ticker.stop();
-      _lift.value = 0;
+      _lift.value = _held;
     }
   }
 
   void _frame(Duration elapsed) {
     _now = elapsed;
-    if (!widget.drummer.playing) {
-      // the hover's one open and close
-      final at = _hoverAt;
-      final t = at == null
-          ? 1.0
-          : (elapsed - at).inMicroseconds / _hoverRun.inMicroseconds;
-      if (t >= 1) {
-        _hoverAt = null;
-        _lift.value = 0;
-        _ticker.stop();
-      } else {
-        _lift.value = 0.8 * math.pow(math.sin(math.pi * t), 2).toDouble();
-      }
-      return;
-    }
     final bpm = widget.drummer.bpm;
     final beat = Duration(microseconds: (6e7 / (bpm > 0 ? bpm : 120)).round());
     final t = ((elapsed - _beatAt).inMicroseconds / beat.inMicroseconds).clamp(
@@ -138,7 +131,8 @@ class _HiHatIconState extends State<HiHatIcon>
     return SizedBox.square(
       dimension: size,
       child: MouseRegion(
-        onEnter: (_) => _hover(),
+        onEnter: (_) => _enter(),
+        onExit: (_) => _exit(),
         child: CustomPaint(painter: HiHatPainter(_lift, color)),
       ),
     );
