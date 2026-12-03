@@ -27,7 +27,7 @@ import '../widgets/song_swipe.dart';
 import '../widgets/sticky_note.dart';
 import '../widgets/pad_panel.dart';
 import '../widgets/drummer_panel.dart';
-import '../widgets/drum_piece_icon.dart';
+import '../widgets/hihat_icon.dart';
 import '../drummer/api.dart';
 import '../widgets/tuner_panel.dart';
 import '../widgets/floating_panel.dart';
@@ -2001,7 +2001,7 @@ class _OperatorScreenState extends State<OperatorScreen>
         builder: (context, _) => IconButton(
           tooltip: drummer.playing ? 'Drummer (playing)' : 'Drummer',
           isSelected: _drumsOpen || drummer.playing,
-          icon: const DrumPieceIcon(DrumPiece.snare),
+          icon: HiHatIcon(drummer: drummer),
           onPressed: () => setState(() {
             _drumsOpen = !_drumsOpen;
             _drumsFull = false;
