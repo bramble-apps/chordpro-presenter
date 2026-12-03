@@ -561,7 +561,7 @@ class DrummerController extends ChangeNotifier implements DrummerApi {
   int? _fadeFrom;
 
   /// The mix's level into the limiter (headroom for a crash on a kick).
-  static const _master = 0.75;
+  static const _master = 1.35;
 
   void _finish() {
     _state = DrummerState.stopped;

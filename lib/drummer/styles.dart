@@ -70,6 +70,9 @@ class StyleDef {
   /// Plays a song in 4/4 as 6/8 (the song's beat a dotted quarter).
   final bool compound;
 
+  /// Light hats in the verse (worship styles otherwise leave them out).
+  final bool verseHats;
+
   /// A cajón player: bass (the kick), slap (the snare) and finger taps (the
   /// hats' pattern); no cymbals or toms; fills roll between slap and tone.
   final bool cajon;
@@ -105,6 +108,7 @@ class StyleDef {
     this.halfTime = false,
     this.compound = false,
     this.cajon = false,
+    this.verseHats = false,
     this.pocket = 0,
   });
 
@@ -215,7 +219,9 @@ const styleDefs = [
     ghosts: 0.4,
     worship: true,
     hatLevel: 0.75,
+    verseHats: true,
     rideIn: {DrumSection.chorus, DrumSection.bridge, DrumSection.instrumental},
+    stickIn: {DrumSection.intro, DrumSection.verse},
   ),
   // Slow worship: cross-stick verses on light hats, the chorus opens on the
   // ride (the bell when loud), floor-tom builds, gentle fills.
