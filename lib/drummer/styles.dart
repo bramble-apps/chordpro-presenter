@@ -79,6 +79,9 @@ class StyleDef {
   /// The floor tom joins the kick on one and three in the chorus.
   final bool chorusToms;
 
+  /// The Ghosts slider when this style is picked (most play none).
+  final double ghostDefault;
+
   /// A cajón player: bass (the kick), slap (the snare) and finger taps (the
   /// hats' pattern); no cymbals or toms; fills roll between slap and tone.
   final bool cajon;
@@ -117,6 +120,7 @@ class StyleDef {
     this.verseHats = false,
     this.rimshotLoud = false,
     this.chorusToms = false,
+    this.ghostDefault = 0,
     this.pocket = 0,
   });
 
@@ -137,6 +141,7 @@ const styleDefs = [
   StyleDef(
     DrumStyle('pop-rock', 'Pop Rock', 'Acoustic', 'socal'),
     tempo: 110,
+    ghostDefault: 0.1,
     kicks: [
       'x.......x.......',
       'x.......x.x.....',
@@ -476,6 +481,7 @@ const styleDefs = [
   StyleDef(
     DrumStyle('neo-soul', 'Neo Soul', 'Acoustic', 'bluebird'),
     tempo: 86,
+    ghostDefault: 0.2,
     swing: 0.42,
     kicks: [
       'x......x........',
@@ -513,6 +519,7 @@ const styleDefs = [
   StyleDef(
     DrumStyle('brushes', 'Brushes', 'Acoustic', 'speakeasy'),
     tempo: 75,
+    ghostDefault: 0.05,
     swing: 0.25,
     swing16: false,
     kicks: [
@@ -548,6 +555,7 @@ const styleDefs = [
   StyleDef(
     DrumStyle('swing-jazz', 'Swing Jazz', 'Acoustic', 'speakeasy'),
     tempo: 140,
+    ghostDefault: 0.15,
     swing: 0.65,
     swing16: false,
     kicks: [
@@ -581,6 +589,7 @@ const styleDefs = [
   StyleDef(
     DrumStyle('hip-hop', 'Hip Hop', 'Electronic', '808'),
     tempo: 90,
+    ghostDefault: 0.05,
     swing: 0.5,
     kicks: [
       'x.........x.....',

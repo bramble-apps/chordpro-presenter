@@ -220,7 +220,10 @@ class DrummerController extends ChangeNotifier implements DrummerApi {
         ? drumSettingsFromJson(own)
         : last.isNotEmpty
         ? drumSettingsFromJson(last)
-        : DrumSettings(swing: styleDefs.first.swing);
+        : DrumSettings(
+            swing: styleDefs.first.swing,
+            ghostNotes: styleDefs.first.ghostDefault,
+          );
   }
 
   void _save() => model.saveDrums(model.currentSong, drumSettingsToJson(_settings));
@@ -245,6 +248,7 @@ class DrummerController extends ChangeNotifier implements DrummerApi {
       s.styleId = d.style.id;
       if (!s.kitChosen) s.kitId = d.style.kitId;
       s.swing = d.swing;
+      s.ghostNotes = d.ghostDefault;
     });
   }
 

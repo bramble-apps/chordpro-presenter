@@ -776,6 +776,68 @@ void main() {
     });
   });
 
+  group('ghost notes', () {
+    List<DrumHit> play(StyleDef d, double c, double l, double g) => [
+      for (final sec in [DrumSection.verse, DrumSection.chorus])
+        for (var b = 0; b < 8; b++)
+          ...generateBar(BarSpec(
+            style: d,
+            settings: DrumSettings(
+              complexity: c, loudness: l, ghostNotes: g, muted: {DrumPiece.percussion}),
+            section: sec,
+            meter: d.compound ? Meter.sixEight : Meter.four,
+            bar: b + 1,
+            seed: 7,
+          )),
+    ];
+    String key(DrumHit h) =>
+        '${h.step}|${h.drum.name}|${h.vel.toStringAsFixed(2)}|${h.offset.toStringAsFixed(4)}';
+
+    test('only add soft notes between the main ones; the groove stays the same', () {
+      for (final d in styleDefs) {
+        for (final (c, l) in [(0.5, 0.5), (0.0, 0.0), (1.0, 1.0), (1.0, 0.0), (0.0, 1.0)]) {
+          final none = play(d, c, l, 0);
+          final base = {for (final h in none) key(h)};
+          for (final g in [0.25, 1.0]) {
+            final withG = play(d, c, l, g);
+            final keys = {for (final h in withG) key(h)};
+            final why = '${d.style.id} ($c, $l) ghosts $g';
+            expect(keys.containsAll(base), isTrue, reason: '$why: main notes changed');
+            for (final h in withG.where((h) => !base.contains(key(h)))) {
+              expect(
+                const {DrumPiece.snare, DrumPiece.hiHat}.contains(pieceOf(h.drum)),
+                isTrue,
+                reason: '$why: ${h.drum}',
+              );
+              expect(h.vel, lessThan(46), reason: '$why: $h too loud for a ghost');
+            }
+          }
+        }
+      }
+    });
+
+    test('more with the slider; none at 0', () {
+      for (final d in styleDefs) {
+        final none = play(d, 1, 0.7, 0).length;
+        final some = play(d, 1, 0.7, 0.5).length;
+        final lots = play(d, 1, 0.7, 1).length;
+        expect(lots, greaterThanOrEqualTo(some), reason: d.style.id);
+        expect(some, greaterThanOrEqualTo(none), reason: d.style.id);
+      }
+    });
+
+    test('styles start with few or none', () {
+      for (final d in styleDefs) {
+        expect(d.ghostDefault, lessThanOrEqualTo(0.2), reason: d.style.id);
+        if (d.worship || d.cajon || d.electronic && !d.style.id.contains('hip') ||
+            d.style.id == 'songwriter') {
+          expect(d.ghostDefault, 0, reason: d.style.id);
+        }
+      }
+      expect(DrumSettings().ghostNotes, lessThanOrEqualTo(0.1));
+    });
+  });
+
   group('cajón', () {
     List<DrumHit> bars(DrumSection sec, {Set<DrumPiece>? muted}) => [
       for (var b = 0; b < 8; b++)
