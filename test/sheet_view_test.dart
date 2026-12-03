@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:bilingual_projector/browser.dart';
 import 'package:bilingual_projector/pdfs.dart';
 import 'package:bilingual_projector/state.dart';
+import 'package:bilingual_projector/widgets/chord_sheet.dart' show SheetInsets;
 import 'package:bilingual_projector/widgets/pdf_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -49,6 +50,36 @@ void main() {
     ];
     expect(apply(255, 255, 255).map((v) => v.round()), [0x10, 0x14, 0x18]);
     expect(apply(0, 0, 0).map((v) => v.round()), [0xE0, 0xE4, 0xE8]);
+  });
+
+  testWidgets('under floating toolbars the tabs and toggles stay clear', (
+    tester,
+  ) async {
+    KeyValueStore.memory.clear();
+    PresenterModel.saveDelay = Duration.zero;
+    final model = PresenterModel();
+    await model.load();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SheetInsets(
+            framed: false,
+            inset: const EdgeInsets.fromLTRB(16, 64, 16, 80),
+            child: SongDocTabs(
+              song: Song(id: 's', title: 'S', raw: ''),
+              chordPro: null,
+              pdfs: const [PdfRef('missing', 'Lead.png')],
+              model: model,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    final crop = tester.getRect(find.byTooltip('Crop the margins'));
+    // (the top toolbar covers the first 64 pt)
+    expect(crop.top, greaterThanOrEqualTo(64));
+    expect(crop.right, lessThanOrEqualTo(800 - 16));
   });
 
   testWidgets('crop and theme colours are toggles beside the tabs', (

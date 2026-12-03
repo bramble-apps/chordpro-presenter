@@ -7,6 +7,7 @@ import 'package:printing/printing.dart';
 
 import '../pdfs.dart';
 import '../state.dart';
+import 'chord_sheet.dart' show SheetInsets;
 import 'scanner_screen.dart';
 import '../eink.dart';
 import '../bramble_icons.dart';
@@ -113,11 +114,16 @@ class _SongDocTabsState extends State<SongDocTabs> {
           )
         : null;
     if (tabs.length < 2 && options == null) return body;
+    // Under floating toolbars the sheet runs up behind them: this row keeps
+    // clear of them as the sheet's own words do, and the sheet below it
+    // then needs no room at the top of its own.
+    final placed = SheetInsets.maybeOf(context);
+    final inset = placed?.inset ?? EdgeInsets.zero;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.only(bottom: 8),
+          padding: EdgeInsets.fromLTRB(inset.left, inset.top, inset.right, 8),
           child: Row(
             children: [
               Expanded(
@@ -160,7 +166,15 @@ class _SongDocTabsState extends State<SongDocTabs> {
             ],
           ),
         ),
-        Expanded(child: body),
+        Expanded(
+          child: placed == null
+              ? body
+              : SheetInsets(
+                  framed: placed.framed,
+                  inset: inset.copyWith(top: 0),
+                  child: body,
+                ),
+        ),
       ],
     );
   }
