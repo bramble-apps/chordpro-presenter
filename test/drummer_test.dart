@@ -623,6 +623,67 @@ void main() {
     });
   });
 
+  group('live church arrangements', () {
+    test('worship styles come in gently through the first verse', () {
+      for (final id in ['worship-ballad', 'half-time-worship', 'tom-groove', 'ride-pulse', 'modern-worship']) {
+        List<DrumHit> bar(int b, bool first) => generateBar(BarSpec(
+          style: styleDef(id),
+          settings: DrumSettings(muted: {}),
+          section: DrumSection.verse,
+          bar: b,
+          firstVerse: first,
+        ));
+        final entry = bar(0, true);
+        expect(entry.any((h) => h.drum == Drum.swell), isTrue, reason: id);
+        expect(entry.any((h) => pieceOf(h.drum) == DrumPiece.snare), isFalse, reason: id);
+        expect(entry.any((h) => h.drum == Drum.kick && h.step == 0), isTrue, reason: id);
+        // from its third bar it plays the verse as usual
+        expect(bar(2, true).toString(), bar(2, false).toString(), reason: id);
+      }
+    });
+
+    test('the first verse is the song\'s first verse part', () async {
+      final (_, d, out, _, _) = await _setUp();
+      final verse = _partIndex(d, DrumSection.verse);
+      d.selectPart(verse);
+      d.start();
+      await pumpEventQueue();
+      _hear(d, out, 0.1);
+      expect(d.playingPart, verse);
+    });
+
+    test('Tom Groove: an anthem chorus, kick on every beat under the floor tom', () {
+      final h = generateBar(BarSpec(
+        style: styleDef('tom-groove'),
+        settings: DrumSettings(),
+        section: DrumSection.chorus,
+        bar: 1,
+      ));
+      for (final beat in [0, 4, 8, 12]) {
+        expect(h.any((x) => x.step == beat && x.drum == Drum.kick), isTrue);
+        expect(h.any((x) => x.step == beat && x.drum == Drum.tomFloor), isTrue);
+      }
+      expect(h.where((x) => x.drum == Drum.snare).map((x) => x.step).toSet(), {4, 12});
+    });
+
+    test('Classic Worship: steady and gentle', () {
+      final d = styleDef('classic-worship');
+      expect(d.style.group, 'Acoustic');
+      expect(d.worship, isFalse, reason: 'a steady groove, not the section player');
+      for (final sec in [DrumSection.verse, DrumSection.chorus]) {
+        for (var b = 0; b < 4; b++) {
+          final h = generateBar(BarSpec(style: d, settings: DrumSettings(), section: sec, bar: b));
+          expect(h.any((x) => x.drum == Drum.kick && x.step == 0), isTrue);
+          expect(h.any((x) => pieceOf(x.drum) == DrumPiece.snare && x.step == 4), isTrue);
+          final time = h.where((x) => const {Drum.hatClosed, Drum.ride}.contains(x.drum));
+          expect(time.length, inInclusiveRange(4, 8), reason: '$sec');
+          expect(time.every((x) => x.vel < 75), isTrue, reason: '$sec');
+          expect(h.where((x) => x.drum == Drum.crash && x.step != 0), isEmpty);
+        }
+      }
+    });
+  });
+
   group('cajón', () {
     List<DrumHit> bars(DrumSection sec, {Set<DrumPiece>? muted}) => [
       for (var b = 0; b < 8; b++)

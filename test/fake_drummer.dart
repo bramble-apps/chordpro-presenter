@@ -9,6 +9,7 @@ class FakeDrummer extends ChangeNotifier implements DrummerApi {
     DrumStyle('pop-rock', 'Pop Rock', 'Acoustic', 'socal'),
     DrumStyle('songwriter', 'Songwriter', 'Acoustic', 'bluebird'),
     DrumStyle('modern-worship', 'Modern Worship', 'Acoustic', 'socal'),
+    DrumStyle('classic-worship', 'Classic Worship', 'Acoustic', 'bluebird'),
     DrumStyle('worship-ballad', 'Worship Ballad', 'Acoustic', 'bluebird'),
     DrumStyle('half-time-worship', 'Half-Time Worship', 'Acoustic', 'socal'),
     DrumStyle('worship-68', '6/8 Worship', 'Acoustic', 'bluebird'),

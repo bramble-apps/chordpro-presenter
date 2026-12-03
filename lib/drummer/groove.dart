@@ -202,6 +202,10 @@ class BarSpec {
   /// Winding down: 0 no, 1 simpler and softer, 2 nearly gone.
   final int windDown;
 
+  /// The song's first verse (worship styles come in gently through it,
+  /// as a live band does: swells and floor tom, the cross-stick later).
+  final bool firstVerse;
+
   const BarSpec({
     required this.style,
     required this.settings,
@@ -215,6 +219,7 @@ class BarSpec {
     this.crash = false,
     this.countIn = false,
     this.windDown = 0,
+    this.firstVerse = false,
   }) : fillFrom = fillFrom ?? (meter == Meter.four ? 16 : 12);
 
   bool get hasFill => fillFrom < meter.steps;
@@ -802,6 +807,15 @@ void _worship(BarSpec spec, Perf perf, DrumRng rng, _Bar b) {
           ride(level: 0.7);
         }
         if (sec == DrumSection.outro && cx > 0.3) backbeat(60, drum: Drum.sideStick);
+      }
+    case DrumSection.verse when spec.firstVerse && spec.bar < 2 && !winding:
+      // coming in: a swell, the floor tom on the beat, a soft kick
+      if (spec.bar == 0) b.hit(0, Drum.swell, 64 + 16 * loud);
+      kick(0, 80);
+      if (toms) {
+        for (var i = 0; i < stop; i += beat) {
+          b.hit(i, Drum.tomFloor, (i == 0 ? 60 : 48) * ls);
+        }
       }
     case DrumSection.verse:
       kick(0, 92);

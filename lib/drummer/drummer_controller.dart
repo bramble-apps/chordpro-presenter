@@ -744,6 +744,8 @@ class DrummerController extends ChangeNotifier implements DrummerApi {
         fillFrom: fillFrom,
         trend: trend,
         crash: crash,
+        firstVerse: _playing != null &&
+            _playing == _parts.indexWhere((p) => p.section == DrumSection.verse),
       );
       _prevFill = spec.hasFill;
     }
