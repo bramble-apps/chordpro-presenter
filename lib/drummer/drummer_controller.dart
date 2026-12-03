@@ -128,7 +128,7 @@ DrumSettings drumSettingsFromJson(Object? j) {
   s.crashOnEntry = j['crash'] as bool? ?? s.crashOnEntry;
   s.countIn = j['countIn'] as bool? ?? s.countIn;
   final bars = (j['switchBars'] as num?)?.toInt();
-  if (bars == 1 || bars == 2 || bars == 4) s.switchBars = bars!;
+  if (bars == 0 || bars == 1 || bars == 2 || bars == 4) s.switchBars = bars!;
   s.timeFeel = DrumTimeFeel.values.asNameMap()[j['feel']] ?? s.timeFeel;
   s.snare = DrumSnare.values.asNameMap()[j['snare']] ?? s.snare;
   final secs = j['sections'];
@@ -154,8 +154,24 @@ class _PlannedBar {
   final int steps;
   final BarSpec spec;
   final int? part;
-  _PlannedBar(this.index, this.start, this.fps, this.steps, this.spec, this.part);
+
+  /// A switch on a beat inside this bar: [after] plays from frame [from].
+  final int? after, from;
+  _PlannedBar(
+    this.index,
+    this.start,
+    this.fps,
+    this.steps,
+    this.spec,
+    this.part, {
+    this.after,
+    this.from,
+  });
   int get end => start + (steps * fps).round();
+
+  /// The part heard at [frame].
+  int? partAt(int frame) =>
+      after != null && from != null && frame >= from! ? after : part;
 }
 
 class _Pending {
@@ -232,7 +248,7 @@ class DrummerController extends ChangeNotifier implements DrummerApi {
   void update(void Function(DrumSettings s) change) {
     final before = _settings.sectionOverrides.toString();
     change(_settings);
-    _settings.switchBars = const [1, 2, 4].contains(_settings.switchBars)
+    _settings.switchBars = const [0, 1, 2, 4].contains(_settings.switchBars)
         ? _settings.switchBars
         : 1;
     if (_settings.sectionOverrides.toString() != before) _rebuildParts();
@@ -380,7 +396,7 @@ class DrummerController extends ChangeNotifier implements DrummerApi {
   int? get playingPart {
     final heard = _heardBar;
     if (_streaming && heard != null && _state == DrummerState.playing) {
-      return heard.part ?? _playing;
+      return heard.partAt(_heardFrame) ?? _playing;
     }
     return _state == DrummerState.windingDown ? null : _playing;
   }
@@ -390,10 +406,11 @@ class DrummerController extends ChangeNotifier implements DrummerApi {
   int? get queuedPart {
     if (_queued != null) return _queued;
     final heard = _heardBar;
+    final heardPart = heard?.partAt(_heardFrame);
     if (_state == DrummerState.playing &&
         heard != null &&
-        heard.part != null &&
-        heard.part != _playing) {
+        heardPart != null &&
+        heardPart != _playing) {
       return _playing;
     }
     return null;
@@ -440,6 +457,10 @@ class DrummerController extends ChangeNotifier implements DrummerApi {
       return;
     }
     final every = _settings.switchBars;
+    if (every == 0) {
+      _switchOnNextBeat(index);
+      return;
+    }
     // the first bar boundary, then the next phrase boundary for 2 / 4
     var at = cur.index + 1;
     if (every > 1) {
@@ -449,12 +470,16 @@ class DrummerController extends ChangeNotifier implements DrummerApi {
     }
     final stepsLeft = (cur.end - _rendered) / cur.fps;
     final g = cur.spec.meter.group;
-    if (at == cur.index + 1 && stepsLeft < g * 0.999) {
-      // too late in the bar for a fill: the one after
-      at += every;
-    }
     _switchAt = at;
-    if (at == cur.index + 1) _replanCurrent(fillFor: index);
+    if (at == cur.index + 1) {
+      // too late in the bar for a fill: switch at the bar line anyway,
+      // without one (never a whole extra bar of waiting)
+      if (stepsLeft < g * 0.999) {
+        _replanCurrent(noFill: true);
+      } else {
+        _replanCurrent(fillFor: index);
+      }
+    }
     notifyListeners();
   }
 
@@ -784,6 +809,65 @@ class DrummerController extends ChangeNotifier implements DrummerApi {
     _pending.sort((a, b) => a.frame.compareTo(b.frame));
   }
 
+  /// Switches to [index] on the next beat not yet heard, in time: the rest
+  /// of the bar being played becomes the new part's (a crash on that beat
+  /// with Crash on entry). Too late for any beat: at the bar line.
+  void _switchOnNextBeat(int index) {
+    final cur = _current;
+    if (cur == null || cur.spec.countIn || cur.spec.windDown > 0) {
+      _switchAt = _nextBarIndex;
+      notifyListeners();
+      return;
+    }
+    final m = cur.spec.meter, g = m.group;
+    final doneSteps = (_rendered - cur.start) / cur.fps;
+    final firstFree = ((doneSteps + 0.25) / g).ceil() * g;
+    if (firstFree >= m.steps) {
+      _switchAt = cur.index + 1;
+      _replanCurrent(noFill: true);
+      notifyListeners();
+      return;
+    }
+    final s = _settings;
+    _playing = index;
+    _queued = null;
+    final spec = BarSpec(
+      style: cur.spec.style,
+      settings: s,
+      section: _sectionOf(index),
+      meter: m,
+      bpm: cur.spec.bpm,
+      bar: 0,
+      seed: _seed(cur.index),
+      fillFrom: m.steps,
+      firstVerse: false,
+    );
+    final cut = cur.start + (firstFree * cur.fps).round();
+    _pending.removeWhere((p) => p.frame >= cut && p.frame < cur.end);
+    _addHits(cur, generateBar(spec), from: cut);
+    if (s.crashOnEntry && !s.muted.contains(DrumPiece.cymbals) && cut >= _rendered) {
+      _pending.add(_Pending(cut, Drum.crash, 70 + 30 * s.loudness));
+      _pending.sort((a, b) => a.frame.compareTo(b.frame));
+    }
+    _prevFill = false;
+    final i = _bars.indexOf(cur);
+    if (i >= 0) {
+      _bars[i] = _PlannedBar(
+        cur.index,
+        cur.start,
+        cur.fps,
+        cur.steps,
+        spec,
+        cur.part,
+        after: index,
+        from: cut,
+      );
+    }
+    // the next bar is the new part's second
+    _barInSection = 1;
+    notifyListeners();
+  }
+
   /// Lays the rest of the bar being played out again: with a fill into
   /// [fillFor] (or none), from the next beat that hasn't been rendered.
   void _replanCurrent({int? fillFor, bool now = false, bool noFill = false}) {
@@ -826,7 +910,16 @@ class DrummerController extends ChangeNotifier implements DrummerApi {
     _addHits(cur, generateBar(spec), from: cut);
     _prevFill = spec.hasFill;
     final i = _bars.indexOf(cur);
-    _bars[i] = _PlannedBar(cur.index, cur.start, cur.fps, cur.steps, spec, cur.part);
+    _bars[i] = _PlannedBar(
+      cur.index,
+      cur.start,
+      cur.fps,
+      cur.steps,
+      spec,
+      cur.part,
+      after: cur.after,
+      from: cur.from,
+    );
   }
 
   DrumSection _windSection = DrumSection.verse;
@@ -886,6 +979,7 @@ class DrummerController extends ChangeNotifier implements DrummerApi {
   }
 
   _PlannedBar? _heardBar;
+  int _heardFrame = 0;
 
   void _updatePosition(int heard) {
     _PlannedBar? at;
@@ -894,6 +988,9 @@ class DrummerController extends ChangeNotifier implements DrummerApi {
     }
     if (at == null) return;
     _heardBar = at;
+    final partBefore = at.partAt(_heardFrame);
+    _heardFrame = heard;
+    final partNow = at.partAt(heard);
     _bar = at.index;
     final step = ((heard - at.start) / at.fps).floor().clamp(0, at.steps - 1);
     _beat = step ~/ (at.spec.meter == Meter.sixEight ? 2 : _stepsPerBeat);
@@ -905,7 +1002,9 @@ class DrummerController extends ChangeNotifier implements DrummerApi {
       _queued = null;
       notifyListeners();
     }
-    if (_bar != _barShown || _beat != _beatShown) {
+    if (partNow != partBefore ||
+        _bar != _barShown ||
+        _beat != _beatShown) {
       _barShown = _bar;
       _beatShown = _beat;
       notifyListeners();

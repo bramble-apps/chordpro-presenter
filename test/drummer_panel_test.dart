@@ -116,12 +116,12 @@ void main() {
     final d = await pumpPanel(tester, window: const Size(800, 1000));
     await tester.tap(find.byTooltip('Drummer settings'));
     await tester.pumpAndSettle();
-    expect(find.text('On the next bar'), findsOneWidget);
+    expect(find.text('On the next beat'), findsOneWidget);
     expect(find.text('Couplet 1'), findsWidgets);
     expect(find.text('Guessed'), findsOneWidget);
     expect(find.text('By its name'), findsNWidgets(4));
 
-    await tester.tap(find.text('On the next bar'));
+    await tester.tap(find.text('On the next beat'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('At the phrase end').last);
     await tester.pumpAndSettle();

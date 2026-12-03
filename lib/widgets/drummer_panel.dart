@@ -1145,7 +1145,7 @@ void _showDrumSettings(BuildContext context, DrummerApi drummer) {
             ],
           ),
         );
-        final bars = const [1, 2, 4].contains(s.switchBars) ? s.switchBars : 1;
+        final bars = const [0, 1, 2, 4].contains(s.switchBars) ? s.switchBars : 1;
         return AlertDialog(
           title: const Text('Drummer settings'),
           content: SizedBox(
@@ -1160,6 +1160,10 @@ void _showDrumSettings(BuildContext context, DrummerApi drummer) {
                     AppDropdown<int>(
                       value: bars,
                       items: const [
+                        DropdownMenuItem(
+                          value: 0,
+                          child: Text('On the next beat'),
+                        ),
                         DropdownMenuItem(
                           value: 1,
                           child: Text('On the next bar'),

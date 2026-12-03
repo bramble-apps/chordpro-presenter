@@ -974,6 +974,7 @@ void main() {
     test('switches parts on the next bar, with a fill in the bar before',
         () async {
       final (_, d, out, _, _) = await _setUp();
+      d.update((s) => s.switchBars = 1);
       expect(d.bpm, 120);
       final verse = _partIndex(d, DrumSection.verse);
       final chorus = _partIndex(d, DrumSection.chorus);
@@ -1001,8 +1002,9 @@ void main() {
       expect(bars.firstWhere((b) => b.$1 == 1).$2, chorus);
     });
 
-    test('too late in a bar for a fill: the bar after', () async {
+    test('too late in a bar for a fill: still the next bar, no fill', () async {
       final (_, d, out, _, _) = await _setUp();
+      d.update((s) => s.switchBars = 1);
       final verse = _partIndex(d, DrumSection.verse);
       final bridge = _partIndex(d, DrumSection.bridge);
       d.selectPart(verse);
@@ -1010,13 +1012,32 @@ void main() {
       await pumpEventQueue();
       _hear(d, out, 1.5); // rendered past the last beat of bar 0
       d.selectPart(bridge);
-      expect(d.barsLeft, 2);
-      _hear(d, out, 2.5);
-      expect(d.playingPart, verse);
-      final bar1 = d.debugBars.firstWhere((b) => b.$1 == 1);
-      expect(bar1.$3, lessThan(16), reason: 'bar 1 fills into the bridge');
-      _hear(d, out, 4.1);
+      expect(d.barsLeft, 1, reason: 'never a whole extra bar of waiting');
+      _hear(d, out, 2.1);
       expect(d.playingPart, bridge);
+    });
+
+    test('on the next beat: switches in time, mid-bar', () async {
+      final (_, d, out, _, _) = await _setUp();
+      expect(d.settings.switchBars, 0, reason: 'the default');
+      final verse = _partIndex(d, DrumSection.verse);
+      final chorus = _partIndex(d, DrumSection.chorus);
+      d.selectPart(verse);
+      d.start();
+      await pumpEventQueue();
+      // 120 bpm: a bar is 2 s, a beat 0.5 s; a little into beat 2
+      _hear(d, out, 0.6);
+      d.selectPart(chorus);
+      // laid out from the next beat not yet rendered (0.4 s ahead: beat 4)
+      expect(d.queuedPart, chorus);
+      expect(d.playingPart, verse);
+      _hear(d, out, 1.55);
+      expect(d.playingPart, chorus, reason: 'on beat 4 of the same bar');
+      expect(d.bar, 0, reason: 'in time: still bar 0');
+      expect(d.queuedPart, isNull);
+      _hear(d, out, 2.1);
+      expect(d.bar, 1);
+      expect(d.playingPart, chorus);
     });
 
     test('switch every 2 bars waits for the phrase', () async {

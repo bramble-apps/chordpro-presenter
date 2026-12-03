@@ -75,7 +75,8 @@ class DrumSettings {
   Set<DrumPiece> muted;
   bool crashOnEntry, countIn;
 
-  /// Bars to wait before switching parts: 1, 2 or 4 (phrase end).
+  /// When a new part takes over: 0 on the next beat (in time, no fill),
+  /// else after 1, 2 or 4 bars (4: the phrase end), with a fill.
   int switchBars;
   DrumTimeFeel timeFeel;
   DrumSnare snare;
@@ -96,7 +97,7 @@ class DrumSettings {
     Set<DrumPiece>? muted,
     this.crashOnEntry = true,
     this.countIn = false,
-    this.switchBars = 1,
+    this.switchBars = 0,
     this.timeFeel = DrumTimeFeel.normal,
     this.snare = DrumSnare.automatic,
     Map<int, DrumSection>? sectionOverrides,
