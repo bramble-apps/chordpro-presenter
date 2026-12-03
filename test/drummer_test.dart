@@ -363,6 +363,16 @@ void main() {
   });
 
   group('following the song', () {
+    test('tapping a part in the panel while stopped starts on it', () async {
+      final (_, d, _, _, _) = await _setUp();
+      final chorus = _partIndex(d, DrumSection.chorus);
+      expect(d.state, DrummerState.stopped);
+      d.selectPart(chorus);
+      await pumpEventQueue();
+      expect(d.state, DrummerState.playing);
+      expect(d.playingPart, chorus);
+    });
+
     test('switches parts on the next bar, with a fill in the bar before',
         () async {
       final (_, d, out, _, _) = await _setUp();

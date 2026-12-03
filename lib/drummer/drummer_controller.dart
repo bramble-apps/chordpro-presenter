@@ -397,6 +397,9 @@ class DrummerController extends ChangeNotifier implements DrummerApi {
     model.selectPart(_modelIndex[index]);
     // (the sheet didn't move: already there, or not on a slide)
     if (model.selectedPart == before) _follow(index);
+    // Tapping a part here starts the drums on it ("Ready: tap a part to
+    // start"); the chord sheet's own taps only steer them while playing.
+    if (_state == DrummerState.stopped) start();
   }
 
   void _follow(int index) {
