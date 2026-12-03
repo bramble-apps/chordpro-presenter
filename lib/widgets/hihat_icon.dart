@@ -149,6 +149,8 @@ class HiHatPainter extends CustomPainter {
     final y = 12.5 - up;
     canvas.drawPath(cymbal(y, -1), st);
     canvas.drawLine(Offset(12, y - 2.8), Offset(12, y - 7.5), st);
+    // The rod between the two, seen as the top one lifts.
+    if (up > 0) canvas.drawLine(Offset(12, y), const Offset(12, 14), st);
     canvas.restore();
   }
 
