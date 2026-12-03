@@ -84,6 +84,31 @@ void main() {
     expect(tester.binding.hasScheduledFrame, isFalse);
   });
 
+  testWidgets('moves with reduced motion on too (it shows the beat)', (
+    tester,
+  ) async {
+    final d = FakeDrummer()..start();
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(disableAnimations: true),
+        child: MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: IconButton(onPressed: () {}, icon: HiHatIcon(drummer: d)),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    d.tick();
+    await tester.pump();
+    await tester.pump(_beat ~/ 2);
+    expect(_lift(tester), greaterThan(0.9));
+    d.stop();
+    await tester.pump();
+  });
+
   testWidgets('still on e-ink', (tester) async {
     setEink(true);
     final d = FakeDrummer()..start();

@@ -1,8 +1,10 @@
 // The drummer's toolbar icon: a hi-hat on its stand, drawn in lines the
 // weight of the icon font's. While the drums play the top cymbal lifts off
 // and comes down onto the bottom one in time, as a drummer's foot works it:
-// closed on each beat, open between. Still (closed) when stopped, on e-ink
-// and with the system's reduced motion.
+// closed on each beat, open between. Still (closed) when stopped and on
+// e-ink. (It moves whatever the system's reduced-motion setting: it shows
+// the beat, as a metronome's light does, and the desktop app could report
+// reduced motion while the user's animations are on.)
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -63,9 +65,7 @@ class _HiHatIconState extends State<HiHatIcon>
   }
 
   bool get _moving =>
-      widget.drummer.playing &&
-      !isEink(context) &&
-      MediaQuery.maybeDisableAnimationsOf(context) != true;
+      widget.drummer.playing && !isEink(context);
 
   void _changed() {
     if (!mounted) return;
