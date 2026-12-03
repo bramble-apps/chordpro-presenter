@@ -22,7 +22,79 @@ class KitSounds {
   final int rate;
   final Map<Drum, List<DrumSound>> sounds;
   final Map<Drum, int> _rr = {};
-  KitSounds(this.rate, this.sounds);
+  KitSounds(this.rate, this.sounds) {
+    // Every layer to the loudness its velocity calls for (its first
+    // 120 ms), the same curve as [pick]'s: so kits whose soft layers were
+    // recorded quiet and kits whose layers were all normalised play alike,
+    // and [mixLevel] sets the balance whatever kit it is.
+    for (final e in sounds.entries.toList()) {
+      sounds[e.key] = [
+        for (final x in e.value) DrumSound(x.level, _levelled(x, rate)),
+      ];
+    }
+    // Crashes shorter (a softer, quicker wash), and the swell made from the
+    // kit's own crash: a mallet roll rising over about a second.
+    final crash = sounds[Drum.crash];
+    if (crash != null && crash.isNotEmpty && sounds[Drum.swell] == null) {
+      sounds[Drum.swell] = [DrumSound(90, _swellOf(crash.first.data, rate))];
+    }
+    for (final d in const [Drum.crash, Drum.crash2]) {
+      final list = sounds[d];
+      if (list == null) continue;
+      sounds[d] = [
+        for (final s in list) DrumSound(s.level, _shorten(s.data, rate, 1.5)),
+      ];
+    }
+  }
+
+  static Float32List _levelled(DrumSound x, int rate) {
+    final n = math.min(x.data.length, (0.12 * rate).round());
+    var sum = 0.0;
+    for (var i = 0; i < n; i++) {
+      sum += x.data[i] * x.data[i];
+    }
+    final rms = n == 0 ? 0.0 : math.sqrt(sum / n);
+    if (rms < 1e-5) return x.data;
+    final want = 0.2 * math.pow(x.level / 127, 1.25);
+    final g = (want / rms).clamp(0.02, 50.0);
+    return Float32List.fromList([for (final v in x.data) v * g]);
+  }
+
+  static Float32List _shorten(Float32List x, int rate, double seconds) {
+    final n = math.min(x.length, (seconds * rate).round());
+    final out = Float32List.fromList(x.sublist(0, n));
+    final fade = math.min(n, (0.6 * rate).round());
+    for (var i = 0; i < fade; i++) {
+      final g = i / fade;
+      out[n - 1 - i] *= g * g;
+    }
+    return out;
+  }
+
+  /// A swell: the crash's wash (past its stick attack), many soft strokes
+  /// overlapping, rising over [attack] then dying away.
+  static Float32List _swellOf(Float32List crash, int rate) {
+    const attack = 1.1, length = 2.0;
+    final n = (length * rate).round();
+    final out = Float32List(n);
+    final skip = math.min(crash.length ~/ 4, (0.04 * rate).round());
+    final strokes = 12;
+    for (var k = 0; k < strokes; k++) {
+      final at = (k * attack * rate / strokes).round();
+      final g = 0.12 + 0.88 * k / (strokes - 1);
+      for (var i = 0; at + i < n && skip + i < crash.length; i++) {
+        out[at + i] += crash[skip + i] * g * 0.35;
+      }
+    }
+    // a smooth rise (the strokes blur together), then the tail
+    final a = (attack * rate).round();
+    for (var i = 0; i < n; i++) {
+      final up = i < a ? math.pow(i / a, 1.6).toDouble() : 1.0;
+      final down = i > a ? math.max(0.0, 1 - (i - a) / (n - a)) : 1.0;
+      out[i] *= up * down * down;
+    }
+    return out;
+  }
 
   /// The sound for [drum] at [vel] and how loud to play it (null: the kit
   /// has nothing for it).
@@ -76,14 +148,16 @@ double mixLevel(Drum d) => switch (d) {
   Drum.brushTap => 0.8,
   Drum.brushSweep => 0.45,
   Drum.clap => 0.7,
-  Drum.hatClosed => 0.42,
-  Drum.hatPedal => 0.32,
-  Drum.hatOpen => 0.38,
-  Drum.hatHalf => 0.4,
-  Drum.ride => 0.4,
-  Drum.rideBell => 0.42,
-  Drum.crash => 0.48,
-  Drum.crash2 => 0.42,
+  // (cymbals well under kick and snare)
+  Drum.hatClosed => 0.3,
+  Drum.hatPedal => 0.26,
+  Drum.hatOpen => 0.24,
+  Drum.hatHalf => 0.26,
+  Drum.ride => 0.2,
+  Drum.rideBell => 0.16,
+  Drum.crash => 0.3,
+  Drum.crash2 => 0.26,
+  Drum.swell => 0.32,
   Drum.tomHigh || Drum.tomMid || Drum.tomFloor => 0.75,
   Drum.tambourine => 0.32,
   Drum.shaker => 0.28,
@@ -96,7 +170,7 @@ double mixLevel(Drum d) => switch (d) {
 double panOf(Drum d) => switch (d) {
   Drum.hatClosed || Drum.hatPedal || Drum.hatOpen || Drum.hatHalf => -0.3,
   Drum.ride || Drum.rideBell => 0.35,
-  Drum.crash => -0.4,
+  Drum.crash || Drum.swell => -0.4,
   Drum.crash2 => 0.4,
   Drum.tomHigh => -0.25,
   Drum.tomMid => 0.05,
@@ -407,7 +481,7 @@ _Hit? _recipe(bool k808, Drum d) {
               gain: 0.7,
               seconds: t + 0.05,
             );
-    case Drum.crash || Drum.crash2:
+    case Drum.crash || Drum.crash2 || Drum.swell:
       return _Hit(
         metal: (0.5, 2.4 * 0.7, 1.4, 7000, 4500),
         noise: nz(0.35, 2.4 * 0.6, 1, 6000, 0.6),

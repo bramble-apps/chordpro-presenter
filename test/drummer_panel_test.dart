@@ -324,6 +324,9 @@ void main() {
     await tester.tap(find.text('Couplet 1'));
     await tester.tap(find.bySemanticsLabel('Style: Pop Rock'));
     await tester.pumpAndSettle();
+    // (the list is long: scroll to it)
+    await tester.ensureVisible(find.text('Trap'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Trap'));
     await tester.pumpAndSettle();
     expect(d.settings.styleId, 'trap');

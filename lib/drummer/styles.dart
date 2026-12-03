@@ -70,6 +70,9 @@ class StyleDef {
   /// Plays a song in 4/4 as 6/8 (the song's beat a dotted quarter).
   final bool compound;
 
+  /// Light hats in the verse (worship styles otherwise leave them out).
+  final bool verseHats;
+
   /// A cajón player: bass (the kick), slap (the snare) and finger taps (the
   /// hats' pattern); no cymbals or toms; fills roll between slap and tone.
   final bool cajon;
@@ -105,6 +108,7 @@ class StyleDef {
     this.halfTime = false,
     this.compound = false,
     this.cajon = false,
+    this.verseHats = false,
     this.pocket = 0,
   });
 
@@ -215,7 +219,44 @@ const styleDefs = [
     ghosts: 0.4,
     worship: true,
     hatLevel: 0.75,
+    verseHats: true,
     rideIn: {DrumSection.chorus, DrumSection.bridge, DrumSection.instrumental},
+    stickIn: {DrumSection.intro, DrumSection.verse},
+  ),
+  // Classic congregational worship: a steady, gentle groove (kick on one
+  // and three, a soft backbeat, light eighth hats, the ride softly in the
+  // chorus), small fills, nothing driving.
+  StyleDef(
+    DrumStyle('classic-worship', 'Classic Worship', 'Acoustic', 'bluebird'),
+    tempo: 100,
+    kicks: [
+      'x.......x.......',
+      'x.......x.......',
+      'x......xx.......',
+      'x.......x.x.....',
+      'x......xx.x.....',
+    ],
+    snares: [
+      '....x.......x...',
+      '....x.......x...',
+      '....x.......x...',
+      '....x.......x...',
+      '....x.......x..g',
+    ],
+    hats: [
+      'x...x...x...x...',
+      'x.x.x.x.x.x.x.x.',
+      'x.x.x.x.x.x.x.x.',
+      'x.x.x.x.x.x.x.x.',
+      'x.x.x.x.x.x.x.o.',
+    ],
+    rideInChorus: 0.6,
+    softSideStick: true,
+    fillBusy: 0.2,
+    toms: 0.5,
+    ghosts: 0.2,
+    hatLevel: 0.65,
+    stickIn: {DrumSection.intro},
   ),
   // Slow worship: cross-stick verses on light hats, the chorus opens on the
   // ride (the bell when loud), floor-tom builds, gentle fills.
@@ -363,7 +404,8 @@ const styleDefs = [
     worship: true,
     hatLevel: 0.65,
     rideIn: {DrumSection.chorus, DrumSection.instrumental},
-    pulseIn: {DrumSection.preChorus},
+    // (the anthem chorus: kick on every beat under the floor tom)
+    pulseIn: {DrumSection.preChorus, DrumSection.chorus},
     tomGrooveIn: {
       DrumSection.intro,
       DrumSection.verse,

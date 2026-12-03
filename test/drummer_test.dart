@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:bilingual_projector/browser.dart';
@@ -199,8 +200,11 @@ void main() {
                 hits.where((h) => pieceOf(h.drum) == DrumPiece.hiHat ||
                     h.drum == Drum.ride || h.drum == Drum.rideBell ||
                     h.drum == Drum.brushSweep || h.drum == Drum.tap ||
+                    // (worship verses: the cross-stick is all there is)
+                    (def.worship && section == DrumSection.verse &&
+                        pieceOf(h.drum) == DrumPiece.snare) ||
                     pieceOf(h.drum) == DrumPiece.toms).length,
-                greaterThanOrEqualTo(2),
+                greaterThanOrEqualTo(def.worship && section == DrumSection.verse ? 1 : 2),
                 reason: why,
               );
               // a backbeat, except where jazz comps freely
@@ -479,6 +483,204 @@ void main() {
       d.setStyle('worship-68');
       expect(d.meter, Meter.sixEight);
       expect(d.beatsPerBar, 6);
+    });
+  });
+
+  group('balance', () {
+    double energy(List<DrumHit> hits, Set<DrumPiece> pieces) => hits
+        .where((h) => pieces.contains(pieceOf(h.drum)))
+        .fold(0.0, (a, h) {
+          final g = (h.vel / 127) * mixLevel(h.drum);
+          return a + g * g;
+        });
+
+    test('the ride is gentle in every style: quarters or soft eighths', () {
+      for (final def in styleDefs) {
+        for (final sec in DrumSection.values) {
+          for (var bar = 0; bar < 8; bar++) {
+            final hits = generateBar(BarSpec(
+              style: def,
+              settings: DrumSettings(muted: {}),
+              section: sec,
+              bar: bar,
+              seed: 3,
+            ));
+            final rides = hits.where((h) => h.drum == Drum.ride).toList();
+            final why = '${def.style.id} $sec $bar';
+            expect(rides.length, lessThanOrEqualTo(8), reason: why);
+            for (final r in rides) {
+              expect(r.vel, lessThanOrEqualTo(def.ride ? 92 : 86), reason: why);
+              if (r.step % 4 != 0) expect(r.vel, lessThan(70), reason: why);
+            }
+            expect(
+              hits.where((h) => h.drum == Drum.rideBell).length,
+              lessThanOrEqualTo(1),
+              reason: why,
+            );
+          }
+        }
+      }
+      expect(mixLevel(Drum.ride), lessThanOrEqualTo(mixLevel(Drum.snare) * 0.3));
+      expect(mixLevel(Drum.crash), lessThanOrEqualTo(mixLevel(Drum.kick) * 0.4));
+    });
+
+    test('cymbals sit at least 8 dB under kick and snare', () {
+      for (final def in styleDefs) {
+        if (def.cajon) continue;
+        for (final sec in [DrumSection.verse, DrumSection.chorus]) {
+          final hits = [
+            for (var bar = 0; bar < 8; bar++)
+              ...generateBar(BarSpec(
+                style: def,
+                settings: DrumSettings(muted: {}),
+                section: sec,
+                bar: bar,
+                seed: 4,
+                crash: bar == 0,
+              )),
+          ];
+          final drums = energy(hits, {DrumPiece.kick, DrumPiece.snare});
+          final cymbals = energy(hits, {DrumPiece.hiHat, DrumPiece.cymbals});
+          final db = 10 * math.log(cymbals / drums) / math.ln10;
+          expect(db, lessThan(-8), reason: '${def.style.id} $sec: $db dB');
+        }
+      }
+    });
+
+    test('the default pad is calm; the loudness curve has a calm middle', () {
+      final s = DrumSettings();
+      expect(s.loudness, lessThanOrEqualTo(0.6));
+      expect(loudCurve(0.5), lessThan(0.7));
+      expect(loudCurve(1), greaterThan(loudCurve(0.8)));
+      expect(loudCurve(0), greaterThan(0.3));
+    });
+  });
+
+  group('worship by section', () {
+    List<DrumHit> bars(String id, DrumSection sec, {int from = 0, int n = 4}) => [
+      for (var b = from; b < from + n; b++)
+        ...generateBar(BarSpec(
+          style: styleDef(id),
+          settings: DrumSettings(muted: {}),
+          section: sec,
+          meter: styleDef(id).compound ? Meter.sixEight : Meter.four,
+          bar: b,
+          seed: 2,
+        )),
+    ];
+    const worship = [
+      'worship-ballad', 'half-time-worship', 'worship-68', 'tom-groove',
+      'ride-pulse', 'modern-worship',
+    ];
+
+    test('intros and breakdowns are nearly empty: swells and a soft kick', () {
+      for (final id in worship) {
+        for (final sec in [DrumSection.intro, DrumSection.breakdown]) {
+          final h = bars(id, sec);
+          expect(h.any((x) => x.drum == Drum.swell), isTrue, reason: '$id $sec');
+          expect(h.where((x) => x.drum == Drum.snare), isEmpty, reason: '$id $sec');
+          expect(h.length / 4, lessThan(8), reason: '$id $sec');
+        }
+      }
+    });
+
+    test('verses: no hi-hat (except Modern Worship), cross-stick or toms', () {
+      for (final id in worship) {
+        final h = bars(id, DrumSection.verse);
+        final hats = h.where((x) => x.drum == Drum.hatClosed || x.drum == Drum.hatOpen);
+        if (id == 'modern-worship') {
+          expect(hats.length / 4, lessThanOrEqualTo(8));
+        } else {
+          expect(hats, isEmpty, reason: id);
+        }
+        expect(h.where((x) => x.drum == Drum.snare && x.vel > 60), isEmpty, reason: id);
+      }
+    });
+
+    test('builds grow: louder floor tom, more kick, as the bars go on', () {
+      for (final id in worship) {
+        double toms(List<DrumHit> h) => h
+            .where((x) => x.drum == Drum.tomFloor)
+            .fold(0.0, (a, x) => a + x.vel);
+        int kicks(List<DrumHit> h) => h.where((x) => x.drum == Drum.kick).length;
+        final early = bars(id, DrumSection.bridge, from: 0, n: 2);
+        final late = bars(id, DrumSection.bridge, from: 6, n: 2);
+        expect(toms(late), greaterThan(toms(early)), reason: id);
+        expect(kicks(late), greaterThan(kicks(early)), reason: id);
+        final pre1 = bars(id, DrumSection.preChorus, from: 0, n: 1);
+        final pre4 = bars(id, DrumSection.preChorus, from: 3, n: 1);
+        expect(toms(pre4), greaterThan(toms(pre1)), reason: id);
+      }
+    });
+
+    test('the chorus opens up: snare backbeat, more than the verse', () {
+      for (final id in worship) {
+        double sum(List<DrumHit> h) => h.fold(0.0, (a, x) => a + x.vel);
+        final chorus = bars(id, DrumSection.chorus);
+        expect(sum(chorus), greaterThan(sum(bars(id, DrumSection.verse)) * 1.3), reason: id);
+        expect(chorus.any((x) => x.drum == Drum.snare && x.vel > 60), isTrue, reason: id);
+      }
+    });
+  });
+
+  group('live church arrangements', () {
+    test('worship styles come in gently through the first verse', () {
+      for (final id in ['worship-ballad', 'half-time-worship', 'tom-groove', 'ride-pulse', 'modern-worship']) {
+        List<DrumHit> bar(int b, bool first) => generateBar(BarSpec(
+          style: styleDef(id),
+          settings: DrumSettings(muted: {}),
+          section: DrumSection.verse,
+          bar: b,
+          firstVerse: first,
+        ));
+        final entry = bar(0, true);
+        expect(entry.any((h) => h.drum == Drum.swell), isTrue, reason: id);
+        expect(entry.any((h) => pieceOf(h.drum) == DrumPiece.snare), isFalse, reason: id);
+        expect(entry.any((h) => h.drum == Drum.kick && h.step == 0), isTrue, reason: id);
+        // from its third bar it plays the verse as usual
+        expect(bar(2, true).toString(), bar(2, false).toString(), reason: id);
+      }
+    });
+
+    test('the first verse is the song\'s first verse part', () async {
+      final (_, d, out, _, _) = await _setUp();
+      final verse = _partIndex(d, DrumSection.verse);
+      d.selectPart(verse);
+      d.start();
+      await pumpEventQueue();
+      _hear(d, out, 0.1);
+      expect(d.playingPart, verse);
+    });
+
+    test('Tom Groove: an anthem chorus, kick on every beat under the floor tom', () {
+      final h = generateBar(BarSpec(
+        style: styleDef('tom-groove'),
+        settings: DrumSettings(),
+        section: DrumSection.chorus,
+        bar: 1,
+      ));
+      for (final beat in [0, 4, 8, 12]) {
+        expect(h.any((x) => x.step == beat && x.drum == Drum.kick), isTrue);
+        expect(h.any((x) => x.step == beat && x.drum == Drum.tomFloor), isTrue);
+      }
+      expect(h.where((x) => x.drum == Drum.snare).map((x) => x.step).toSet(), {4, 12});
+    });
+
+    test('Classic Worship: steady and gentle', () {
+      final d = styleDef('classic-worship');
+      expect(d.style.group, 'Acoustic');
+      expect(d.worship, isFalse, reason: 'a steady groove, not the section player');
+      for (final sec in [DrumSection.verse, DrumSection.chorus]) {
+        for (var b = 0; b < 4; b++) {
+          final h = generateBar(BarSpec(style: d, settings: DrumSettings(), section: sec, bar: b));
+          expect(h.any((x) => x.drum == Drum.kick && x.step == 0), isTrue);
+          expect(h.any((x) => pieceOf(x.drum) == DrumPiece.snare && x.step == 4), isTrue);
+          final time = h.where((x) => const {Drum.hatClosed, Drum.ride}.contains(x.drum));
+          expect(time.length, inInclusiveRange(4, 8), reason: '$sec');
+          expect(time.every((x) => x.vel < 75), isTrue, reason: '$sec');
+          expect(h.where((x) => x.drum == Drum.crash && x.step != 0), isEmpty);
+        }
+      }
     });
   });
 
