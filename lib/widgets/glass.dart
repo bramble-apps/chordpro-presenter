@@ -123,7 +123,7 @@ void paintUnderShadow(Canvas c, Rect r, double radius) {
 
 /// A light capsule's edges by the edge's angle: a one-pixel rim just outside, black at 25 %
 /// on the round ends falling to 7.5 % along the top and bottom (times [rimBoost]); a white
-/// line just inside the top and bottom; a faint shade inside the ends. [px]: a device pixel.
+/// line just inside the top and bottom. [px]: a device pixel.
 void paintLightEdges(Canvas c, Rect r, double radius, double px) {
   final pts = _outline(r, radius);
   void band(double at, double width, Color Function(Offset n) col) {
@@ -144,8 +144,6 @@ void paintLightEdges(Canvas c, Rect r, double radius, double px) {
     }
   }
 
-  // the shade inside the round ends
-  band(-6, 12, (n) => Color.fromARGB((5 * n.dx * n.dx).round(), 0, 0, 0));
   // the white line inside the top and bottom
   band(
     -1.5 * px,
@@ -290,6 +288,7 @@ class GlassSurface extends StatefulWidget {
     this.tint = 0.4,
     this.press = true,
     this.blur = 10,
+    this.color,
   });
 
   final Widget child;
@@ -303,6 +302,10 @@ class GlassSurface extends StatefulWidget {
 
   /// The backdrop blur's sigma.
   final double blur;
+
+  /// The tint's colour (null: the glass's own grey). Apple's prominent glass (a Done ✓)
+  /// is tinted with the accent.
+  final Color? color;
 
   @override
   State<GlassSurface> createState() => _GlassSurfaceState();
@@ -382,6 +385,7 @@ class _GlassSurfaceState extends State<GlassSurface>
             light: light,
             radius: widget.radius,
             tint: widget.tint,
+            color: widget.color,
             press: look,
             glow: _glow,
           ),
@@ -479,10 +483,12 @@ class _GlassPainter extends CustomPainter {
     required this.tint,
     required this.press,
     required this.glow,
+    this.color,
   });
   final bool light;
   final double? radius;
   final double tint;
+  final Color? color;
   final PressLook? press;
   final Offset glow;
 
@@ -490,7 +496,15 @@ class _GlassPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final r = Offset.zero & size;
     final rad = _radiusFor(radius, size);
-    paintGlassTint(canvas, r, rad, light, tint);
+    final c = color;
+    if (c == null) {
+      paintGlassTint(canvas, r, rad, light, tint);
+    } else {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(r, Radius.circular(rad)),
+        Paint()..color = c.withValues(alpha: tint),
+      );
+    }
     final p = press;
     if (p != null) {
       paintPressLight(canvas, r, rad, glow, p, lightAmp(size.width, light));
@@ -502,6 +516,7 @@ class _GlassPainter extends CustomPainter {
       old.light != light ||
       old.radius != radius ||
       old.tint != tint ||
+      old.color != color ||
       old.press != press ||
       old.glow != glow;
 }
