@@ -142,17 +142,27 @@ void main() {
   });
 
   testWidgets('tabs: Groove pad, then the Details sliders', (tester) async {
-    await pumpPanel(tester);
+    final d = await pumpPanel(tester);
     expect(find.byKey(const ValueKey('groove-pad')), findsOneWidget);
     expect(find.text('Loud'), findsOneWidget);
     expect(find.text('Complex'), findsOneWidget);
     await tester.tap(find.text('Details'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('groove-pad')), findsNothing);
-    for (final s in ['Loud', 'Busy', 'Fills', 'Swing', 'Ghosts']) {
+    for (final s in ['Loud', 'Busy', 'Fills', 'Swing', 'Ghosts', 'Reverb']) {
       expect(find.text(s), findsOneWidget);
     }
-    expect(find.byType(Slider), findsNWidgets(6)); // (and volume)
+    expect(find.byType(Slider), findsNWidgets(7)); // (and volume)
+    // Reverb is set through update, like the others
+    final reverb = tester.getRect(
+      find.descendant(
+        of: find.ancestor(of: find.text('Reverb'), matching: find.byType(Column)).first,
+        matching: find.byType(Slider),
+      ),
+    );
+    await tester.tapAt(Offset(reverb.center.dx, reverb.top + reverb.height * 0.1));
+    await tester.pumpAndSettle();
+    expect(d.settings.reverb, greaterThan(0.6));
     await tester.tap(find.text('Groove'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('groove-pad')), findsOneWidget);

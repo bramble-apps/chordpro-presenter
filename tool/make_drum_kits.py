@@ -7,6 +7,7 @@ open-licence recordings in Bramble Studio's sound library
   bluebird   Salamander Drumkit (Alexander Holm), CC BY-SA 3.0
   speakeasy  Virtuosity Drums 0.925 (Versilian Studios, Karoryfer), CC0,
              with DRSKit's brushes (CC-BY 4.0)
+  cajon      the VCSL cajon (Versilian Studios), CC0
   perc       hand percussion from Virtuosity Drums / VSCO 2 (CC0) and a clap
              from VCSL (CC0), shared by every kit
 
@@ -39,7 +40,7 @@ LENGTH = {
     'hatHalf': 0.5, 'hatOpen': 1.0, 'ride': 1.6, 'rideBell': 1.4,
     'crash': 2.2, 'crash2': 2.0, 'tomHigh': 0.7, 'tomMid': 0.75,
     'tomFloor': 0.9, 'tambourine': 0.45, 'shaker': 0.25, 'cowbell': 0.4,
-    'handClap': 0.35,
+    'handClap': 0.35, 'tap': 0.3,
 }
 
 
@@ -229,8 +230,29 @@ def perc():
     write_pack('perc', sounds)
 
 
+def cajon():
+    """VCSL cajon (CC0): hit3 the bass (deepest), hit1 the slap
+    (brightest), hit2 the open tone (soft taps and the backbeat tone)."""
+    d = os.path.join(ROOT, 'samples', 'cajon')
+    spec = [
+        ('kick', [(50, 'Cajon_hit3_p_rr1'), (85, 'Cajon_hit3_mp_rr1'),
+                  (115, 'Cajon_hit3_f_rr1'), (115, 'Cajon_hit3_f_rr2')]),
+        ('snare', [(60, 'Cajon_hit1_mp_rr1'), (95, 'Cajon_hit1_f_rr1'),
+                   (95, 'Cajon_hit1_f_rr2'), (122, 'Cajon_hit1_fff_rr1')]),
+        ('sideStick', [(100, 'Cajon_hit2_f_rr1')]),
+        ('tap', [(40, 'Cajon_hit2_pp_rr1'), (40, 'Cajon_hit2_pp_rr2'),
+                 (75, 'Cajon_hit2_mp_rr1')]),
+    ]
+    sounds = []
+    for drum, layers in spec:
+        for level, f in layers:
+            x = decode(os.path.join(d, f + '.flac'))
+            sounds.append((drum, level, trim(x, LENGTH.get(drum, 0.4))))
+    write_pack('cajon', sounds)
+
+
 if __name__ == '__main__':
-    socal()
-    bluebird()
-    speakeasy()
-    perc()
+    only = sys.argv[2:]
+    for make in [socal, bluebird, speakeasy, perc, cajon]:
+        if not only or make.__name__ in only:
+            make()

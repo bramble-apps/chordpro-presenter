@@ -9,12 +9,18 @@ class FakeDrummer extends ChangeNotifier implements DrummerApi {
     DrumStyle('pop-rock', 'Pop Rock', 'Acoustic', 'socal'),
     DrumStyle('songwriter', 'Songwriter', 'Acoustic', 'bluebird'),
     DrumStyle('modern-worship', 'Modern Worship', 'Acoustic', 'socal'),
+    DrumStyle('worship-ballad', 'Worship Ballad', 'Acoustic', 'bluebird'),
+    DrumStyle('half-time-worship', 'Half-Time Worship', 'Acoustic', 'socal'),
+    DrumStyle('worship-68', '6/8 Worship', 'Acoustic', 'bluebird'),
+    DrumStyle('tom-groove', 'Tom Groove', 'Acoustic', 'socal'),
+    DrumStyle('ride-pulse', 'Ride Pulse', 'Acoustic', 'bluebird'),
     DrumStyle('neo-soul', 'Neo Soul', 'Acoustic', 'bluebird'),
     DrumStyle('brushes', 'Brushes', 'Acoustic', 'speakeasy'),
     DrumStyle('swing-jazz', 'Swing Jazz', 'Acoustic', 'speakeasy'),
     DrumStyle('hip-hop', 'Hip Hop', 'Electronic', '808'),
     DrumStyle('trap', 'Trap', 'Electronic', '808'),
     DrumStyle('electronic-pop', 'Electronic Pop', 'Electronic', 'after-party'),
+    DrumStyle('cajon', 'Cajón', 'Percussion', 'cajon'),
   ];
 
   @override
@@ -24,6 +30,7 @@ class FakeDrummer extends ChangeNotifier implements DrummerApi {
     DrumKit('speakeasy', 'Speakeasy', 'Acoustic'),
     DrumKit('808', '808', 'Electronic'),
     DrumKit('after-party', 'After Party', 'Electronic'),
+    DrumKit('cajon', 'Cajón', 'Percussion'),
   ];
 
   @override

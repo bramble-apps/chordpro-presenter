@@ -52,6 +52,28 @@ class StyleDef {
   /// Modern worship: floor-tom pulses in builds, driving choruses.
   final bool worship;
 
+  /// How hard the hats are played (worship styles keep them light).
+  final double hatLevel;
+
+  /// Sections where the ride keeps time (any loudness), where the backbeat
+  /// is a cross-stick (Snare: Automatic), where the kick plays every beat
+  /// (a "pulse"), and where the toms keep time instead of hats and snare.
+  final Set<DrumSection> rideIn, stickIn, pulseIn, tomGrooveIn;
+
+  /// The toms' patterns for [tomGrooveIn] (X floor accent, x floor, m mid,
+  /// h high), simple to busy.
+  final List<String> tomPatterns;
+
+  /// The backbeat on three (half time).
+  final bool halfTime;
+
+  /// Plays a song in 4/4 as 6/8 (the song's beat a dotted quarter).
+  final bool compound;
+
+  /// A cajón player: bass (the kick), slap (the snare) and finger taps (the
+  /// hats' pattern); no cymbals or toms; fills roll between slap and tone.
+  final bool cajon;
+
   /// The timing pocket: + behind the beat, − ahead (in sixteenths).
   final double pocket;
 
@@ -74,6 +96,15 @@ class StyleDef {
     this.brush = false,
     this.trap = false,
     this.worship = false,
+    this.hatLevel = 1,
+    this.rideIn = const {},
+    this.stickIn = const {},
+    this.pulseIn = const {},
+    this.tomGrooveIn = const {},
+    this.tomPatterns = const [],
+    this.halfTime = false,
+    this.compound = false,
+    this.cajon = false,
     this.pocket = 0,
   });
 
@@ -86,6 +117,7 @@ const drumKits = [
   DrumKit('speakeasy', 'Speakeasy', 'Acoustic'),
   DrumKit('808', '808', 'Electronic'),
   DrumKit('after-party', 'After Party', 'Electronic'),
+  DrumKit('cajon', 'Cajón', 'Percussion'),
 ];
 
 const styleDefs = [
@@ -171,17 +203,225 @@ const styleDefs = [
     ],
     hats: [
       'x...x...x...x...',
+      'x...x...x...x...',
+      'x...x...x...x...',
       'x.x.x.x.x.x.x.x.',
       'x.x.x.x.x.x.x.o.',
-      'xxx.xxx.xxx.xxx.',
-      'x.xxx.xxx.xxx.xo',
     ],
     rideInChorus: 0.7,
     softSideStick: true,
-    fillBusy: 0.4,
+    fillBusy: 0.35,
     toms: 0.8,
-    ghosts: 0.5,
+    ghosts: 0.4,
     worship: true,
+    hatLevel: 0.75,
+    rideIn: {DrumSection.chorus, DrumSection.bridge, DrumSection.instrumental},
+  ),
+  // Slow worship: cross-stick verses on light hats, the chorus opens on the
+  // ride (the bell when loud), floor-tom builds, gentle fills.
+  StyleDef(
+    DrumStyle('worship-ballad', 'Worship Ballad', 'Acoustic', 'bluebird'),
+    tempo: 68,
+    kicks: [
+      'x.......x.......',
+      'x.......x.......',
+      'x.......x.....x.',
+      'x......xx.......',
+      'x.....x.x.....x.',
+    ],
+    snares: [
+      '....x.......x...',
+      '....x.......x...',
+      '....x.......x...',
+      '....x.......x...',
+      '....x.......x..g',
+    ],
+    hats: [
+      'x...x...x...x...',
+      'x...x...x...x...',
+      'x...x...x...x...',
+      'x.x.x.x.x.x.x.x.',
+      'x.x.x.x.x.x.x.x.',
+    ],
+    rideInChorus: 0.9,
+    fillBusy: 0.2,
+    toms: 0.85,
+    ghosts: 0.2,
+    worship: true,
+    hatLevel: 0.6,
+    rideIn: {
+      DrumSection.chorus,
+      DrumSection.bridge,
+      DrumSection.instrumental,
+      DrumSection.outro,
+    },
+    stickIn: {DrumSection.intro, DrumSection.verse},
+  ),
+  // Half time: the backbeat on three, a lot of space; ride in the chorus,
+  // the kick pulsing on quarters through the build.
+  StyleDef(
+    DrumStyle('half-time-worship', 'Half-Time Worship', 'Acoustic', 'socal'),
+    tempo: 76,
+    kicks: [
+      'x...............',
+      'x.........x.....',
+      'x......x..x.....',
+      'x.....x...x.....',
+      'x..x..x...x..x..',
+    ],
+    snares: [
+      '................',
+      '................',
+      '...............g',
+      '...........g....',
+      '......g....g....',
+    ],
+    hats: [
+      'x...x...x...x...',
+      'x...x...x...x...',
+      'x...x...x...x...',
+      'x.x.x.x.x.x.x.x.',
+      'x.x.x.x.x.x.x.o.',
+    ],
+    rideInChorus: 0.9,
+    fillBusy: 0.3,
+    toms: 0.75,
+    ghosts: 0.3,
+    worship: true,
+    hatLevel: 0.65,
+    halfTime: true,
+    rideIn: {DrumSection.chorus, DrumSection.instrumental},
+    stickIn: {DrumSection.intro},
+    pulseIn: {DrumSection.preChorus, DrumSection.bridge},
+  ),
+  // 6/8 worship ballad: a slow lilt in two, cross-stick on four in the
+  // verse, ride eighths when it opens up.
+  StyleDef(
+    DrumStyle('worship-68', '6/8 Worship', 'Acoustic', 'bluebird'),
+    tempo: 56,
+    kicks: [
+      'x.......x.......',
+      'x.......x.......',
+      'x.......x.......',
+      'x.......x.......',
+      'x.......x.......',
+    ],
+    snares: [
+      '....x.......x...',
+      '....x.......x...',
+      '....x.......x...',
+      '....x.......x...',
+      '....x.......x...',
+    ],
+    hats: [
+      'x.x.x.x.x.x.x.x.',
+      'x.x.x.x.x.x.x.x.',
+      'x.x.x.x.x.x.x.x.',
+      'x.x.x.x.x.x.x.x.',
+      'x.x.x.x.x.x.x.x.',
+    ],
+    rideInChorus: 0.9,
+    fillBusy: 0.2,
+    toms: 0.85,
+    ghosts: 0.2,
+    worship: true,
+    hatLevel: 0.6,
+    compound: true,
+    rideIn: {DrumSection.chorus, DrumSection.bridge, DrumSection.outro},
+    stickIn: {DrumSection.intro, DrumSection.verse},
+  ),
+  // Tom groove: floor and rack toms carry verses and builds ("tribal"),
+  // the chorus breaks open on ride and snare.
+  StyleDef(
+    DrumStyle('tom-groove', 'Tom Groove', 'Acoustic', 'socal'),
+    tempo: 72,
+    kicks: [
+      'x.......x.......',
+      'x.......x.......',
+      'x.......x.x.....',
+      'x..x....x.x.....',
+      'x..x....x.x...x.',
+    ],
+    snares: [
+      '....X.......X...',
+      '....X.......X...',
+      '....X.......X...',
+      '....X.......X...',
+      '....X.......X..g',
+    ],
+    hats: [
+      'x...x...x...x...',
+      'x.x.x.x.x.x.x.x.',
+      'x.x.x.x.x.x.x.x.',
+      'x.x.x.x.x.x.x.x.',
+      'x.x.x.x.x.x.x.o.',
+    ],
+    rideInChorus: 0.9,
+    fillBusy: 0.3,
+    toms: 0.9,
+    ghosts: 0.2,
+    worship: true,
+    hatLevel: 0.65,
+    rideIn: {DrumSection.chorus, DrumSection.instrumental},
+    pulseIn: {DrumSection.preChorus},
+    tomGrooveIn: {
+      DrumSection.intro,
+      DrumSection.verse,
+      DrumSection.preChorus,
+      DrumSection.bridge,
+      DrumSection.breakdown,
+    },
+    tomPatterns: [
+      'X.......x.......',
+      'X.......x...m...',
+      'X..x..x.X.......',
+      'X..x..x.X...m.m.',
+      'X.xx.xx.X.m..hm.',
+    ],
+  ),
+  // Ride pulse: the ride keeps time all through (soft quarters in the
+  // verse), cross-stick verses, the kick on every beat as it builds.
+  StyleDef(
+    DrumStyle('ride-pulse', 'Ride Pulse', 'Acoustic', 'bluebird'),
+    tempo: 72,
+    kicks: [
+      'x.......x.......',
+      'x.......x.......',
+      'x.......x.x.....',
+      'x......xx.......',
+      'x..x....x.x.....',
+    ],
+    snares: [
+      '....x.......x...',
+      '....x.......x...',
+      '....x.......x...',
+      '....x.......x..g',
+      '....x..g....x...',
+    ],
+    hats: [
+      '....x.......x...',
+      '....x.......x...',
+      '....x.......x...',
+      '....x.......x...',
+      '....x.......x...',
+    ],
+    rideInChorus: 1,
+    fillBusy: 0.25,
+    toms: 0.75,
+    ghosts: 0.2,
+    worship: true,
+    hatLevel: 0.5,
+    rideIn: {
+      DrumSection.intro,
+      DrumSection.verse,
+      DrumSection.preChorus,
+      DrumSection.chorus,
+      DrumSection.bridge,
+      DrumSection.instrumental,
+      DrumSection.outro,
+    },
+    stickIn: {DrumSection.intro, DrumSection.verse},
+    pulseIn: {DrumSection.preChorus, DrumSection.chorus, DrumSection.bridge},
   ),
   // Session Drummer's Neo Soul (Dex).
   StyleDef(
@@ -384,6 +624,43 @@ const styleDefs = [
     fillBusy: 0.4,
     toms: 0.4,
     ghosts: 0.2,
+  ),
+  // Cajón, unplugged: the bass on one (and three as it opens), the slap
+  // on two and four, finger taps between (sparse in the verse, rolling
+  // sixteenths in the chorus); soft and spacious enough for slow worship.
+  StyleDef(
+    DrumStyle('cajon', 'Cajón', 'Percussion', 'cajon'),
+    tempo: 80,
+    swing: 0.08,
+    kicks: [
+      'x.......x.......',
+      'x.......x.......',
+      'x.....x.x.......',
+      'x..x....x.x.....',
+      'x..x..x.x.x...x.',
+    ],
+    snares: [
+      '....X.......X...',
+      '....X.......X...',
+      '....X.......X..g',
+      '....X..g....X...',
+      '.g..X..g..g.X.g.',
+    ],
+    hats: [
+      '..x...x...x...x.',
+      '..x...x...x...x.',
+      'x.x.x.x.x.x.x.x.',
+      'x.xxx.x.x.xxx.xx',
+      'xxxxxxxxxxxxxxxx',
+    ],
+    perc: PercKind.shaker,
+    rideInChorus: 0,
+    fillBusy: 0.45,
+    toms: 0,
+    ghosts: 0.8,
+    hatLevel: 0.7,
+    stickIn: {DrumSection.intro},
+    cajon: true,
   ),
 ];
 

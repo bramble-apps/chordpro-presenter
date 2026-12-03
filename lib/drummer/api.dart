@@ -69,6 +69,9 @@ class DrumSettings {
 
   /// Details: 0 .. 1.
   double fills, swing, ghostNotes;
+
+  /// The room around the kit: 0 dry .. 1 a big hall.
+  double reverb;
   Set<DrumPiece> muted;
   bool crashOnEntry, countIn;
 
@@ -89,6 +92,7 @@ class DrumSettings {
     this.fills = 0.35,
     this.swing = 0,
     this.ghostNotes = 0.25,
+    this.reverb = 0.25,
     Set<DrumPiece>? muted,
     this.crashOnEntry = true,
     this.countIn = false,
