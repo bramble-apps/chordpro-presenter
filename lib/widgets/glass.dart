@@ -124,8 +124,12 @@ void paintUnderShadow(Canvas c, Rect r, double radius) {
 /// A light capsule's edges by the edge's angle: a one-pixel rim just outside, black at 25 %
 /// on the round ends falling to 7.5 % along the top and bottom (times [rimBoost]); a white
 /// line just inside the top and bottom. [px]: a device pixel.
+///
+/// A circle has no ends: there the rim and the white line run evenly all round (shaded by the
+/// angle, they made it look squashed into an oval).
 void paintLightEdges(Canvas c, Rect r, double radius, double px) {
   final pts = _outline(r, radius);
+  final round = (r.width - r.height).abs() < 1 && radius >= r.height / 2 - 0.5;
   void band(double at, double width, Color Function(Offset n) col) {
     for (var i = 0; i < pts.length; i++) {
       final (q, n) = pts[i];
@@ -148,14 +152,18 @@ void paintLightEdges(Canvas c, Rect r, double radius, double px) {
   band(
     -1.5 * px,
     2 * px,
-    (n) => Color.fromARGB((255 * math.pow(n.dy.abs(), 3)).round(), 255, 255, 255),
+    (n) => round
+        ? const Color.fromARGB(110, 255, 255, 255)
+        : Color.fromARGB((255 * math.pow(n.dy.abs(), 3)).round(), 255, 255, 255),
   );
   // the rim
   band(
     0.5 * px,
     px,
     (n) => Color.fromARGB(
-      ((0.075 + 0.175 * math.pow(n.dx.abs(), 3.5)) * rimBoost * 255)
+      ((round ? 0.11 : 0.075 + 0.175 * math.pow(n.dx.abs(), 3.5)) *
+              rimBoost *
+              255)
           .round()
           .clamp(0, 255),
       0,
@@ -374,7 +382,8 @@ class _GlassSurfaceState extends State<GlassSurface>
     // the shadow, the backdrop blurred, the tint and a press's light, the buttons, the rim
     Widget glass = CustomPaint(
       painter: _ShadowPainter(light: light, radius: widget.radius),
-      foregroundPainter: light
+      // (a tinted glass, the prominent ✓, keeps only its own lit rim)
+      foregroundPainter: light && widget.color == null
           ? _EdgesPainter(radius: widget.radius, px: px)
           : null,
       child: _BlurBehind(
