@@ -1618,7 +1618,6 @@ class _OperatorScreenState extends State<OperatorScreen>
       key: _drumsKey,
       child: DrummerPanel(
         drummer: drummer,
-        songTitle: model.currentSong?.title,
         fullscreen: _drumsFull,
         onFullscreen: () => setState(() => _drumsFull = !_drumsFull),
         onClose: () => setState(() {

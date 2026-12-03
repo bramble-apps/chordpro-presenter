@@ -21,8 +21,6 @@ DrummerApi? drummerOf(PresenterModel model) => null;
 class DrummerPanel extends StatefulWidget {
   final DrummerApi drummer;
 
-  /// The song its settings are saved with.
-  final String? songTitle;
   final VoidCallback? onClose;
   final bool fullscreen;
   final VoidCallback? onFullscreen;
@@ -30,17 +28,16 @@ class DrummerPanel extends StatefulWidget {
   const DrummerPanel({
     super.key,
     required this.drummer,
-    this.songTitle,
     this.onClose,
     this.fullscreen = false,
     this.onFullscreen,
   });
 
   /// Its size as a floating panel.
-  static const size = Size(300, 558);
+  static const size = Size(300, 540);
 
   /// The inside, below the title bar (scaled down to fit small windows).
-  static const bodySize = Size(276, 486);
+  static const bodySize = Size(276, 468);
 
   @override
   State<DrummerPanel> createState() => _DrummerPanelState();
@@ -264,32 +261,16 @@ class _DrummerPanelState extends State<DrummerPanel>
         ),
         const SizedBox(height: 8),
         SizedBox(
-          height: 36,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                drumStatus(d),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: eink ? scheme.onSurface : scheme.primary,
-                ),
-              ),
-              if (widget.songTitle case final t?)
-                Text(
-                  'Saved with “$t”',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-            ],
+          height: 18,
+          child: Text(
+            drumStatus(d),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: eink ? scheme.onSurface : scheme.primary,
+            ),
           ),
         ),
         const SizedBox(height: 8),

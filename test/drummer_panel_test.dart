@@ -60,7 +60,6 @@ Future<FakeDrummer> pumpPanel(
                 height: DrummerPanel.size.height.clamp(0, box.maxHeight - 32),
                 child: DrummerPanel(
                   drummer: d,
-                  songTitle: 'Amazing Grace',
                   onClose: onClose ?? () {},
                   onFullscreen: () {},
                 ),
@@ -194,7 +193,7 @@ void main() {
   testWidgets('the parts strip selects a part; status follows', (tester) async {
     final d = await pumpPanel(tester);
     expect(find.text('Ready: tap a part to start'), findsOneWidget);
-    expect(find.text('Saved with “Amazing Grace”'), findsOneWidget);
+    expect(find.textContaining('Saved with'), findsNothing);
     await tester.tap(find.text('Couplet 1'));
     await tester.pump();
     expect(d.selected, [1]);
@@ -482,7 +481,6 @@ Future<void> _sheet(WidgetTester tester, String path, List<_Cell> cells) async {
                             child: DrummerPanel(
                               key: ValueKey(c.name),
                               drummer: _drummerFor(c.state),
-                              songTitle: 'Amazing Grace',
                               onClose: () {},
                               onFullscreen: () {},
                             ),
