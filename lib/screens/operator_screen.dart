@@ -21,6 +21,7 @@ import '../metronome.dart';
 import '../state.dart';
 import '../themes.dart';
 import 'stage_screen.dart';
+import '../widgets/glass.dart';
 import '../widgets/cast_dialog.dart';
 import '../widgets/chord_sheet.dart';
 import '../widgets/song_swipe.dart';
@@ -1148,6 +1149,11 @@ class _OperatorScreenState extends State<OperatorScreen>
     // with a floating sidebar: then it gets its own raised background so it
     // stays easy to see over the dimmed music.
     if (extras.headerBar && !floating) return button;
+    if (extras.glass) {
+      return GlassSurface(
+        child: Material(type: MaterialType.transparency, child: button),
+      );
+    }
     final scheme = Theme.of(context).colorScheme;
     return Material(
       color: floating
@@ -3329,21 +3335,28 @@ class _Pill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final extras = StyleExtras.of(context);
+    final row = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Row(
+        mainAxisSize: stretch ? MainAxisSize.max : MainAxisSize.min,
+        mainAxisAlignment: stretch
+            ? MainAxisAlignment.spaceBetween
+            : MainAxisAlignment.start,
+        spacing: 2,
+        children: children,
+      ),
+    );
+    // Glass Effect: a glass capsule with Echoes' press.
+    if (extras.glass) {
+      return GlassSurface(
+        child: Material(type: MaterialType.transparency, child: row),
+      );
+    }
     return Material(
       elevation: extras.toolbarElevation,
       color: Theme.of(context).colorScheme.surfaceContainerHigh,
       shape: extras.toolbarShape,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: Row(
-          mainAxisSize: stretch ? MainAxisSize.max : MainAxisSize.min,
-          mainAxisAlignment: stretch
-              ? MainAxisAlignment.spaceBetween
-              : MainAxisAlignment.start,
-          spacing: 2,
-          children: children,
-        ),
-      ),
+      child: row,
     );
   }
 }

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'glass.dart';
 import '../browser.dart';
 import '../music.dart';
 import '../state.dart' show searchKey, searchMatches;
@@ -38,16 +39,8 @@ class PadPanel extends StatelessWidget {
     final scheme = theme.colorScheme;
     return ListenableBuilder(
       listenable: Listenable.merge([pads, pads.model]),
-      builder: (context, _) => Material(
-        color: scheme.surfaceContainerHigh,
-        elevation: inkE(fullscreen ? 0 : 10),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(inkR(fullscreen ? 0 : 18)),
-          side: fullscreen
-              ? BorderSide.none
-              : BorderSide(color: scheme.outline, width: inkW(1.5)),
-        ),
-        clipBehavior: Clip.antiAlias,
+      builder: (context, _) => PanelSurface(
+        fullscreen: fullscreen,
         child: Column(
           children: [
             // Title bar: drag it to move the pads.

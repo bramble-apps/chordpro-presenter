@@ -8,6 +8,7 @@ import '../eink.dart';
 import '../state.dart';
 import '../themes.dart';
 import '../bramble_icons.dart';
+import 'glass.dart';
 
 /// Presentation mode's Bible tool. Top: the version (and, when added, a
 /// second one shown beside it) and the chapter, with arrows to the next
@@ -415,6 +416,17 @@ class _BiblePaneState extends State<BiblePane> {
   }) {
     final scheme = Theme.of(context).colorScheme;
     final extras = StyleExtras.of(context);
+    if (extras.glass) {
+      return GlassSurface(
+        key: key,
+        child: Material(
+          color: selected ? extras.selectedRowColor : Colors.transparent,
+          shape: extras.toolbarShape,
+          clipBehavior: Clip.antiAlias,
+          child: SizedBox(height: height, child: child),
+        ),
+      );
+    }
     return Material(
       key: key,
       color: selected ? extras.selectedRowColor : scheme.surfaceContainerHigh,

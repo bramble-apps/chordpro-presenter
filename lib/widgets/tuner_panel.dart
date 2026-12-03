@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'glass.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/scheduler.dart';
 
@@ -200,16 +201,8 @@ class _TunerPanelState extends State<TunerPanel> {
         child: MicProblem(state: _state, detail: _error),
       ),
     };
-    return Material(
-      color: scheme.surfaceContainerHigh,
-      elevation: inkE(widget.fullscreen ? 0 : 10),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(inkR(widget.fullscreen ? 0 : 18)),
-        side: widget.fullscreen
-            ? BorderSide.none
-            : BorderSide(color: scheme.outline, width: inkW(1.5)),
-      ),
-      clipBehavior: Clip.antiAlias,
+    return PanelSurface(
+      fullscreen: widget.fullscreen,
       child: Column(
         children: [
           // Title bar: drag it to move the tuner.

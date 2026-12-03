@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'widgets/glass.dart' show GlassPillBorder;
+
 /// A colour theme: a main colour plus an accent. Each works in light and
 /// dark mode (colours are derived for both).
 class AppTheme {
@@ -38,7 +40,10 @@ AppTheme themeById(String id) =>
 /// borders, header bars, neutral greys, selection style and font. Colours
 /// come from the published palettes (libadwaita CSS variables, KDE
 /// BreezeLight/BreezeDark.colors, Yaru and Mint-Y sass, elementary palette).
-enum UiStyle { material, adwaita, yaru, breeze, mint, elementary }
+///
+/// Glass Effect: macOS 26's liquid glass as Echoes Pro Studio draws it
+/// (floating glass toolbars, Logic's button pills and press animation).
+enum UiStyle { material, adwaita, yaru, breeze, mint, elementary, glass }
 
 /// Neutral greys of a desktop theme.
 class _Greys {
@@ -78,6 +83,9 @@ class _StyleSpec {
   /// Thin borders around buttons (KDE).
   final bool borderedButtons;
   final bool compact;
+
+  /// Liquid glass toolbars and panels (widgets/glass.dart).
+  final bool glass;
   final _Greys? light;
   final _Greys? dark;
 
@@ -94,6 +102,7 @@ class _StyleSpec {
     this.accentSelection = false,
     this.borderedButtons = false,
     this.compact = false,
+    this.glass = false,
     this.light,
     this.dark,
   });
@@ -245,6 +254,36 @@ const _specs = {
       border: Color(0x26FFFFFF),
     ),
   ),
+  // Echoes Pro Studio (look.rs): its window, panes, lists and button greys,
+  // Apple's blue, the San Francisco stand-in; capsule buttons, macOS 26's
+  // larger sheet corners, and floating glass toolbars over the music.
+  UiStyle.glass: _StyleSpec(
+    label: 'Glass Effect',
+    description: 'macOS 26 liquid glass, as in Echoes Pro Studio',
+    stockAccent: Color(0xFF007AFF),
+    fontId: 'sfera',
+    buttonRadius: 14,
+    cardRadius: 12,
+    dialogRadius: 26,
+    headerBar: false,
+    glass: true,
+    light: _Greys(
+      window: Color(0xFFE9E9EB),
+      view: Color(0xFFFFFFFF),
+      header: Color(0xFFF2F2F4),
+      sidebar: Color(0xFFF2F2F4),
+      button: Color(0xFFDEDEE0),
+      border: Color(0x1F000000),
+    ),
+    dark: _Greys(
+      window: Color(0xFF1C1C1E),
+      view: Color(0xFF191919),
+      header: Color(0xFF262626),
+      sidebar: Color(0xFF262626),
+      button: Color(0xFF363636),
+      border: Color(0x1FFFFFFF),
+    ),
+  ),
 };
 
 extension UiStyleInfo on UiStyle {
@@ -268,6 +307,9 @@ class StyleExtras extends ThemeExtension<StyleExtras> {
   final double toolbarElevation;
   final double panelRadius;
 
+  /// Toolbars and floating panels are liquid glass (Glass Effect).
+  final bool glass;
+
   const StyleExtras({
     required this.headerBar,
     required this.centeredTitle,
@@ -278,6 +320,7 @@ class StyleExtras extends ThemeExtension<StyleExtras> {
     required this.toolbarShape,
     required this.toolbarElevation,
     required this.panelRadius,
+    this.glass = false,
   });
 
   static StyleExtras of(BuildContext context) {
@@ -483,7 +526,9 @@ ThemeData _buildTheme(
       ),
     ),
     // Toolbar icon buttons are flat until hovered (GNOME, KDE, Mint…).
-    iconButtonTheme: IconButtonThemeData(
+    iconButtonTheme: spec.glass
+        ? _glassIconButtons(dark, fg)
+        : IconButtonThemeData(
       style: ButtonStyle(
         shape: WidgetStatePropertyAll(rounded(spec.buttonRadius)),
         foregroundColor: WidgetStateProperty.resolveWith(
@@ -610,11 +655,55 @@ ThemeData _buildTheme(
         sidebarColor: sidebar,
         selectedRowColor: selectedRow,
         selectedRowText: selectedText,
-        toolbarShape: rounded(spec.buttonRadius + 2, withBorder: true),
+        toolbarShape: spec.glass
+            ? const StadiumBorder()
+            : rounded(spec.buttonRadius + 2, withBorder: true),
         toolbarElevation: 0,
         panelRadius: spec.cardRadius,
+        glass: spec.glass,
       ),
     ],
+  );
+}
+
+/// Echoes' toolbar buttons (controlbar.rs pill): Logic's 32 × 28 pill,
+/// shown at once (no fade, no ripple) — #525252 hovered, #676767 held; on,
+/// the lit grey (#7B7B7B, #848484 hovered, #989898 held) with a white icon.
+/// Light mode: Echoes' #B0B0B6 "on" grey, at 55 % for a hover.
+IconButtonThemeData _glassIconButtons(bool dark, Color fg) {
+  Color g(int v) => Color.fromARGB(255, v, v, v);
+  const lightOn = Color(0xFFB0B0B6);
+  return IconButtonThemeData(
+    style: ButtonStyle(
+      shape: const WidgetStatePropertyAll(GlassPillBorder()),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      animationDuration: Duration.zero,
+      splashFactory: NoSplash.splashFactory,
+      overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+      backgroundColor: WidgetStateProperty.resolveWith((s) {
+        if (s.contains(WidgetState.disabled)) {
+          return s.contains(WidgetState.selected)
+              ? (dark ? g(0x4f) : lightOn).withValues(alpha: 0.5)
+              : null;
+        }
+        final down = s.contains(WidgetState.pressed);
+        final over = s.contains(WidgetState.hovered);
+        if (s.contains(WidgetState.selected)) {
+          if (!dark) return down ? const Color(0xFF9C9CA3) : lightOn;
+          return down ? g(0x98) : (over ? g(0x84) : g(0x7b));
+        }
+        if (down) return dark ? g(0x67) : lightOn;
+        if (over) return dark ? g(0x52) : lightOn.withValues(alpha: 0.55);
+        return null;
+      }),
+      foregroundColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.disabled)
+            ? fg.withValues(alpha: 0.35)
+            : s.contains(WidgetState.selected) && dark
+            ? Colors.white
+            : fg,
+      ),
+    ),
   );
 }
 

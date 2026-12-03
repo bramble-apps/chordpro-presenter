@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'glass.dart';
 import '../drummer/api.dart';
 import '../state.dart' show PresenterModel;
 import 'drum_piece_icon.dart';
@@ -101,16 +102,8 @@ class _DrummerPanelState extends State<DrummerPanel>
     final fullscreen = widget.fullscreen;
     return ListenableBuilder(
       listenable: drummer,
-      builder: (context, _) => Material(
-        color: scheme.surfaceContainerHigh,
-        elevation: inkE(fullscreen ? 0 : 10),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(inkR(fullscreen ? 0 : 18)),
-          side: fullscreen
-              ? BorderSide.none
-              : BorderSide(color: scheme.outline, width: inkW(1.5)),
-        ),
-        clipBehavior: Clip.antiAlias,
+      builder: (context, _) => PanelSurface(
+        fullscreen: fullscreen,
         child: Column(
           children: [
             // Title bar: drag it to move the drummer.
