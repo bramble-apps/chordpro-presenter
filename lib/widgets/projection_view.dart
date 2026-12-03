@@ -129,7 +129,12 @@ class ProjectionData {
     this.stage,
     this.countdown,
     this.ink,
+    this.onSelectPart,
   });
+
+  /// The classic stage view on the operator's own screen: tapping a part
+  /// selects it, as on the chord sheet.
+  final void Function(int partIndex)? onSelectPart;
 }
 
 /// The projector screen (lyrics or stage view), drawn at whatever size it
@@ -699,6 +704,7 @@ class _StageView extends StatelessWidget {
                       selectionStyle: stage.format.selectionStyle,
                       contrastOn: bg,
                       passingGlow: stage.passingGlow,
+                      onSelectPart: data.onSelectPart,
                       // Scroll smoothly on every screen (parts are cached layers,
                       // so this stays cheap even on a Chromecast).
                       animate: true,

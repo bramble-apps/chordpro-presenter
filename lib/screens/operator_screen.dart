@@ -20,6 +20,7 @@ import '../gospelizer.dart';
 import '../metronome.dart';
 import '../state.dart';
 import '../themes.dart';
+import 'stage_screen.dart';
 import '../widgets/cast_dialog.dart';
 import '../widgets/chord_sheet.dart';
 import '../widgets/song_swipe.dart';
@@ -1334,6 +1335,14 @@ class _OperatorScreenState extends State<OperatorScreen>
         ),
       ),
       PopupMenuItem(
+        value: 'stagehere',
+        child: _menuRow(
+          BrambleIcons.cornersOut,
+          'Stage view on this screen',
+          subtitle: 'Full screen here; tap or swipe to move the lyrics on',
+        ),
+      ),
+      PopupMenuItem(
         value: 'cast',
         child: _menuRow(
           model.casting ? BrambleIcons.screencastFill : BrambleIcons.screencast,
@@ -1414,6 +1423,8 @@ class _OperatorScreenState extends State<OperatorScreen>
         model.startProjection();
       case 'stage':
         model.startProjection(show: 'stage');
+      case 'stagehere':
+        await StageScreen.show(context, model);
       case 'cast':
         await showAppDialog<void>(
           context: context,
