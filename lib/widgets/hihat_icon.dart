@@ -146,7 +146,7 @@ class HiHatPainter extends CustomPainter {
   HiHatPainter(this.lift, this.color) : super(repaint: lift);
 
   /// How far the top cymbal travels, in a 24-unit box.
-  static const travel = 4.0;
+  static const travel = 4.5;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -172,13 +172,24 @@ class HiHatPainter extends CustomPainter {
     canvas.drawLine(const Offset(12, 16.8), const Offset(12, 21.5), st);
     canvas.drawLine(const Offset(12, 19.2), const Offset(7.5, 21.8), st);
     canvas.drawLine(const Offset(12, 19.2), const Offset(16.5, 21.8), st);
-    // The top cymbal, bell up, resting on the bottom one (the lines just
-    // touching) until it lifts, and its rod rising with it.
-    final y = 12.5 - up;
-    canvas.drawPath(cymbal(y, -1), st);
+    // The top cymbal, bell up, resting on the bottom one until it lifts
+    // (closed, their two flat faces are one line), and its rod rising with
+    // it.
+    final y = 14 - up;
+    if (up < 0.01) {
+      // (closed: only the top's dome, on the shared line)
+      canvas.drawPath(
+        Path()
+          ..moveTo(2.5, y)
+          ..quadraticBezierTo(12, y - 5.6, 21.5, y),
+        st,
+      );
+    } else {
+      canvas.drawPath(cymbal(y, -1), st);
+    }
     canvas.drawLine(Offset(12, y - 2.8), Offset(12, y - 7.5), st);
     // The rod between the two, seen as the top one lifts.
-    if (up > 0) canvas.drawLine(Offset(12, y), const Offset(12, 14), st);
+    if (up >= 0.01) canvas.drawLine(Offset(12, y), const Offset(12, 14), st);
     canvas.restore();
   }
 
