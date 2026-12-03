@@ -73,25 +73,55 @@ void paintGlassTint(Canvas c, Rect r, double radius, bool light, double tint) {
   );
 }
 
-/// The rim lit at 45° and the hairline edge, over everything else.
-void paintGlassRim(Canvas c, Rect r, double radius, bool light) {
-  final pts = _outline(r, radius);
-  const dir = Offset(math.sqrt1_2, math.sqrt1_2);
+/// Bands round an outline, as kn-ui's meshes: for each row an offset along the outward normal
+/// (pt) and its colour by the normal; the colour eases from row to row across the band.
+void _bands(
+  Canvas c,
+  List<(Offset, Offset)> pts,
+  List<(double, Color Function(Offset n))> rows,
+) {
+  final pos = <Offset>[];
+  final col = <Color>[];
   for (var i = 0; i < pts.length; i++) {
     final (q, n) = pts[i];
     final (q2, n2) = pts[(i + 1) % pts.length];
-    final k =
-        ((n.dx * dir.dx + n.dy * dir.dy).abs() +
-            (n2.dx * dir.dx + n2.dy * dir.dy).abs()) /
-        2;
-    c.drawLine(
-      q - n * 0.3,
-      q2 - n2 * 0.3,
-      Paint()
-        ..strokeWidth = 1
-        ..color = Color.fromARGB((k * 0.42 * 255 * 0.6).round(), 255, 255, 255),
-    );
+    for (var k = 0; k < rows.length - 1; k++) {
+      final (o0, f0) = rows[k];
+      final (o1, f1) = rows[k + 1];
+      final a = q + n * o0, b = q + n * o1, a2 = q2 + n2 * o0, b2 = q2 + n2 * o1;
+      final ca = f0(n), cb = f1(n), ca2 = f0(n2), cb2 = f1(n2);
+      if (ca.a == 0 && cb.a == 0 && ca2.a == 0 && cb2.a == 0) continue;
+      pos.addAll([a, b, a2, b, b2, a2]);
+      col.addAll([ca, cb, ca2, cb, cb2, ca2]);
+    }
   }
+  if (pos.isEmpty) return;
+  c.drawVertices(
+    ui.Vertices(ui.VertexMode.triangles, pos, colors: col),
+    BlendMode.dst,
+    Paint(),
+  );
+}
+
+const _clear = Color(0x00000000);
+
+/// The rim lit at 45° (glass.rs: both lit corners, white at up to 42 %, soft outside,
+/// brightest on the edge, gone a point inside) and the hairline edge, over everything else.
+void paintGlassRim(Canvas c, Rect r, double radius, bool light) {
+  const dir = Offset(math.sqrt1_2, math.sqrt1_2);
+  _bands(c, _outline(r, radius), [
+    (0.4, (_) => _clear),
+    (
+      -0.2,
+      (n) => Color.fromARGB(
+        ((n.dx * dir.dx + n.dy * dir.dy).abs() * 0.42 * 255).round(),
+        255,
+        255,
+        255,
+      ),
+    ),
+    (-1.0, (_) => _clear),
+  ]);
   c.drawRRect(
     RRect.fromRectAndRadius(r, Radius.circular(radius)).deflate(0.25),
     Paint()
@@ -121,56 +151,45 @@ void paintUnderShadow(Canvas c, Rect r, double radius) {
   );
 }
 
-/// A light capsule's edges by the edge's angle: a one-pixel rim just outside, black at 25 %
-/// on the round ends falling to 7.5 % along the top and bottom (times [rimBoost]); a white
-/// line just inside the top and bottom. [px]: a device pixel.
-///
-/// A circle has no ends: there the rim and the white line run evenly all round (shaded by the
-/// angle, they made it look squashed into an oval).
+/// A light capsule's edges by the edge's angle (capsule.rs edges, Apple Notes measured): a
+/// faint shade ~15 pt deep inside the round ends; a white line just inside the top and bottom
+/// (brightest a pixel in, gone by three); the rim, one pixel just outside, black at 25 % on the
+/// round ends falling to 7.5 % along the top and bottom (times [rimBoost]). [px]: a device
+/// pixel.
 void paintLightEdges(Canvas c, Rect r, double radius, double px) {
   final pts = _outline(r, radius);
-  final round = (r.width - r.height).abs() < 1 && radius >= r.height / 2 - 0.5;
-  void band(double at, double width, Color Function(Offset n) col) {
-    for (var i = 0; i < pts.length; i++) {
-      final (q, n) = pts[i];
-      final (q2, n2) = pts[(i + 1) % pts.length];
-      final m = Offset((n.dx + n2.dx) / 2, (n.dy + n2.dy) / 2);
-      final colour = col(m);
-      if (colour.a == 0) continue;
-      c.drawLine(
-        q + n * at,
-        q2 + n2 * at,
-        Paint()
-          ..strokeWidth = width
-          ..strokeCap = StrokeCap.butt
-          ..color = colour,
-      );
-    }
-  }
-
-  // the white line inside the top and bottom
-  band(
-    -1.5 * px,
-    2 * px,
-    (n) => round
-        ? const Color.fromARGB(110, 255, 255, 255)
-        : Color.fromARGB((255 * math.pow(n.dy.abs(), 3)).round(), 255, 255, 255),
-  );
-  // the rim
-  band(
-    0.5 * px,
-    px,
-    (n) => Color.fromARGB(
-      ((round ? 0.11 : 0.075 + 0.175 * math.pow(n.dx.abs(), 3.5)) *
-              rimBoost *
-              255)
-          .round()
-          .clamp(0, 255),
-      0,
-      0,
-      0,
+  _bands(c, pts, [
+    (-30 * px, (_) => _clear),
+    (-0.5 * px, (n) => Color.fromARGB((5 * n.dx * n.dx).round(), 0, 0, 0)),
+  ]);
+  _bands(c, pts, [
+    (0, (_) => _clear),
+    (
+      -px,
+      (n) => Color.fromARGB(
+        (255 * math.pow(n.dy.abs(), 3)).round(),
+        255,
+        255,
+        255,
+      ),
     ),
-  );
+    (-3 * px, (_) => _clear),
+  ]);
+  _bands(c, pts, [
+    (-0.5 * px, (_) => _clear),
+    (
+      0.5 * px,
+      (n) => Color.fromARGB(
+        ((0.075 + 0.175 * math.pow(n.dx.abs(), 3.5)) * rimBoost * 255)
+            .round()
+            .clamp(0, 255),
+        0,
+        0,
+        0,
+      ),
+    ),
+    (1.5 * px, (_) => _clear),
+  ]);
 }
 
 // ---- the press (press.rs)

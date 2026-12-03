@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'glass.dart';
 import 'package:flutter/rendering.dart';
 
 import 'sidebar_icon.dart';
@@ -764,15 +765,26 @@ class _SidebarState extends State<Sidebar> {
     final style = Theme.of(context).textTheme.titleMedium;
     switch (_mode) {
       case _Mode.songs:
-        return Row(
-          spacing: 6,
-          children: [
-            Expanded(
-              child: TextField(
+        // Glass Effect: Bramble Notes' search, a glass capsule of its own (as
+        // the buttons'), the magnifier and "Search" in the dim grey.
+        final glass = StyleExtras.of(context).glass;
+        final dim = Theme.of(context).colorScheme.onSurfaceVariant;
+        final field = TextField(
                 controller: _search,
                 decoration: InputDecoration(
                   hintText: 'Search',
-                  prefixIcon: const Icon(BrambleIcons.magnifyingGlass, size: 20),
+                  hintStyle: glass
+                      ? TextStyle(
+                          color: dim,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        )
+                      : null,
+                  prefixIcon: Icon(
+                    BrambleIcons.magnifyingGlass,
+                    size: 20,
+                    color: glass ? dim : null,
+                  ),
                   // Same height as the buttons beside it, in every style
                   // (icons otherwise make the field 48 px tall).
                   prefixIconConstraints: const BoxConstraints(
@@ -800,13 +812,30 @@ class _SidebarState extends State<Sidebar> {
                     ],
                   ),
                   isDense: true,
-                  filled: true,
+                  filled: !glass,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(inkR(8)),
                     borderSide: BorderSide.none,
                   ),
+                  enabledBorder: glass ? InputBorder.none : null,
+                  focusedBorder: glass ? InputBorder.none : null,
                 ),
-              ),
+              );
+        return Row(
+          spacing: 6,
+          children: [
+            Expanded(
+              child: glass
+                  ? GlassSurface(
+                      press: false,
+                      // (on the sidebar: no page under it, so the stronger tint)
+                      tint: 0.72,
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: field,
+                      ),
+                    )
+                  : field,
             ),
           ],
         );

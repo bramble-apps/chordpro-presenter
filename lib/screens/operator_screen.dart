@@ -1151,6 +1151,8 @@ class _OperatorScreenState extends State<OperatorScreen>
     if (extras.headerBar && !floating) return button;
     if (extras.glass) {
       return GlassSurface(
+        // (on the sidebar the stronger tint, as Notes' where no page shows through)
+        tint: shown ? 0.72 : 0.4,
         child: Material(type: MaterialType.transparency, child: button),
       );
     }
