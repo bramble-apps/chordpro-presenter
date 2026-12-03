@@ -101,6 +101,72 @@ void paintGlassRim(Canvas c, Rect r, double radius, bool light) {
   );
 }
 
+// ---- light mode (kn-ui capsule.rs): on a white page the glass all but vanishes, so the
+// suite's light capsules add Apple Notes' edges (measured on macOS 26) and a shadow below.
+
+/// How much darker than Apple's the light rim is drawn (Linux laptop panels: capsule.rs).
+const rimBoost = 1.6;
+
+/// The shadow only under a light capsule: cast by the capsule 4 pt smaller all round, so none
+/// shows beside it (0, 6 pt down, 16 pt blur, black at 6 %).
+void paintUnderShadow(Canvas c, Rect r, double radius) {
+  c.drawRRect(
+    RRect.fromRectAndRadius(
+      r.deflate(4).shift(const Offset(0, 6)),
+      Radius.circular(math.max(radius - 4, 0)),
+    ),
+    Paint()
+      ..color = const Color.fromARGB(15, 0, 0, 0)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
+  );
+}
+
+/// A light capsule's edges by the edge's angle: a one-pixel rim just outside, black at 25 %
+/// on the round ends falling to 7.5 % along the top and bottom (times [rimBoost]); a white
+/// line just inside the top and bottom; a faint shade inside the ends. [px]: a device pixel.
+void paintLightEdges(Canvas c, Rect r, double radius, double px) {
+  final pts = _outline(r, radius);
+  void band(double at, double width, Color Function(Offset n) col) {
+    for (var i = 0; i < pts.length; i++) {
+      final (q, n) = pts[i];
+      final (q2, n2) = pts[(i + 1) % pts.length];
+      final m = Offset((n.dx + n2.dx) / 2, (n.dy + n2.dy) / 2);
+      final colour = col(m);
+      if (colour.a == 0) continue;
+      c.drawLine(
+        q + n * at,
+        q2 + n2 * at,
+        Paint()
+          ..strokeWidth = width
+          ..strokeCap = StrokeCap.butt
+          ..color = colour,
+      );
+    }
+  }
+
+  // the shade inside the round ends
+  band(-6, 12, (n) => Color.fromARGB((5 * n.dx * n.dx).round(), 0, 0, 0));
+  // the white line inside the top and bottom
+  band(
+    -1.5 * px,
+    2 * px,
+    (n) => Color.fromARGB((255 * math.pow(n.dy.abs(), 3)).round(), 255, 255, 255),
+  );
+  // the rim
+  band(
+    0.5 * px,
+    px,
+    (n) => Color.fromARGB(
+      ((0.075 + 0.175 * math.pow(n.dx.abs(), 3.5)) * rimBoost * 255)
+          .round()
+          .clamp(0, 255),
+      0,
+      0,
+      0,
+    ),
+  );
+}
+
 // ---- the press (press.rs)
 
 /// A press's look at a moment: `grow` 1 = settled, `light` the glow's strength, `front` the
@@ -305,6 +371,9 @@ class _GlassSurfaceState extends State<GlassSurface>
     // the shadow, the backdrop blurred, the tint and a press's light, the buttons, the rim
     Widget glass = CustomPaint(
       painter: _ShadowPainter(light: light, radius: widget.radius),
+      foregroundPainter: light
+          ? _EdgesPainter(radius: widget.radius, px: px)
+          : null,
       child: _BlurBehind(
         radius: widget.radius,
         sigma: widget.blur,
@@ -390,12 +459,12 @@ class _ShadowPainter extends CustomPainter {
   final double? radius;
 
   @override
-  void paint(Canvas canvas, Size size) => paintGlassShadow(
-    canvas,
-    Offset.zero & size,
-    _radiusFor(radius, size),
-    light,
-  );
+  void paint(Canvas canvas, Size size) {
+    final r = Offset.zero & size;
+    final rad = _radiusFor(radius, size);
+    if (light) paintUnderShadow(canvas, r, rad);
+    paintGlassShadow(canvas, r, rad, light);
+  }
 
   @override
   bool shouldRepaint(_ShadowPainter old) =>
@@ -435,6 +504,24 @@ class _GlassPainter extends CustomPainter {
       old.tint != tint ||
       old.press != press ||
       old.glow != glow;
+}
+
+class _EdgesPainter extends CustomPainter {
+  _EdgesPainter({required this.radius, required this.px});
+  final double? radius;
+  final double px;
+
+  @override
+  void paint(Canvas canvas, Size size) => paintLightEdges(
+    canvas,
+    Offset.zero & size,
+    _radiusFor(radius, size),
+    px,
+  );
+
+  @override
+  bool shouldRepaint(_EdgesPainter old) =>
+      old.radius != radius || old.px != px;
 }
 
 class _RimPainter extends CustomPainter {
