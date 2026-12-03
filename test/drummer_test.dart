@@ -82,7 +82,7 @@ _setUp() async {
 
 /// Hears the stream up to [seconds] in small steps (as the timer would).
 void _hear(DrummerController d, _FakeOutput out, double seconds) {
-  while (out.heard < seconds - 1e-9) {
+  while (out.heard < seconds) {
     out.heard = (out.heard + 0.02).clamp(0, seconds).toDouble();
     d.pump();
   }
@@ -197,13 +197,17 @@ void main() {
               // time is kept
               expect(
                 hits.where((h) => pieceOf(h.drum) == DrumPiece.hiHat ||
-                    h.drum == Drum.ride || h.drum == Drum.brushSweep).length,
+                    h.drum == Drum.ride || h.drum == Drum.rideBell ||
+                    h.drum == Drum.brushSweep || h.drum == Drum.tap ||
+                    pieceOf(h.drum) == DrumPiece.toms).length,
                 greaterThanOrEqualTo(2),
                 reason: why,
               );
               // a backbeat, except where jazz comps freely
-              if (!def.ride) {
-                final backbeats = def.trap ? [meter.steps ~/ 2] : meter.backbeats;
+              if (!def.ride && !def.tomGrooveIn.contains(section)) {
+                final backbeats = def.trap || def.halfTime
+                    ? [meter.steps ~/ 2]
+                    : meter.backbeats;
                 expect(
                   hits.any((h) =>
                       backbeats.contains(h.step) &&
@@ -379,6 +383,227 @@ void main() {
     expect(sweep.length / 32000, greaterThan(1.2));
   });
 
+  group('worship styles', () {
+    const worship = [
+      'worship-ballad',
+      'half-time-worship',
+      'worship-68',
+      'tom-groove',
+      'ride-pulse',
+    ];
+    List<DrumHit> bars(String id, DrumSection sec, {int n = 8}) => [
+      for (var b = 0; b < n; b++)
+        ...generateBar(BarSpec(
+          style: styleDef(id),
+          settings: DrumSettings(muted: {}),
+          section: sec,
+          meter: styleDef(id).compound ? Meter.sixEight : Meter.four,
+          bar: b,
+          seed: 5,
+        )),
+    ];
+    int hats(List<DrumHit> h) => h
+        .where((x) => const {Drum.hatClosed, Drum.hatOpen, Drum.hatHalf}.contains(x.drum))
+        .length;
+
+    test('acoustic, with existing kits', () {
+      for (final id in worship) {
+        final d = styleDef(id);
+        expect(d.style.id, id);
+        expect(d.style.group, 'Acoustic');
+        expect(drumKits.map((k) => k.id), contains(d.style.kitId));
+      }
+    });
+
+    test('light on the hi-hat: far fewer and softer than Pop Rock', () {
+      final rock = bars('pop-rock', DrumSection.verse);
+      for (final id in [...worship, 'modern-worship']) {
+        for (final sec in [DrumSection.verse, DrumSection.chorus]) {
+          final h = bars(id, sec);
+          expect(hats(h) / 8, lessThanOrEqualTo(8), reason: '$id $sec');
+          expect(hats(h), lessThanOrEqualTo(hats(rock) * 0.75), reason: '$id $sec');
+          double level(List<DrumHit> h) => h
+              .where((x) => const {Drum.hatClosed, Drum.hatOpen, Drum.hatHalf}.contains(x.drum))
+              .fold(0.0, (a, x) => a + x.vel);
+          expect(level(h), lessThan(level(rock) * 0.6), reason: '$id $sec');
+        }
+      }
+    });
+
+    test('the chorus opens up on the ride, the verse is sparser', () {
+      for (final id in worship) {
+        final verse = bars(id, DrumSection.verse);
+        final chorus = bars(id, DrumSection.chorus);
+        expect(
+          chorus.where((h) => h.drum == Drum.ride || h.drum == Drum.rideBell),
+          isNotEmpty,
+          reason: id,
+        );
+        double sum(List<DrumHit> h) => h.fold(0.0, (a, x) => a + x.vel);
+        expect(sum(chorus), greaterThan(sum(verse)), reason: id);
+        // cross-stick verses where the style has them
+        if (styleDef(id).stickIn.contains(DrumSection.verse)) {
+          expect(verse.any((h) => h.drum == Drum.sideStick), isTrue, reason: id);
+          expect(verse.any((h) => h.drum == Drum.snare && h.vel > 60), isFalse, reason: id);
+        }
+      }
+    });
+
+    test('builds and tom grooves use the toms', () {
+      for (final id in worship) {
+        final pre = bars(id, DrumSection.preChorus);
+        expect(pre.where((h) => pieceOf(h.drum) == DrumPiece.toms).length,
+            greaterThan(8), reason: id);
+      }
+      final tomVerse = bars('tom-groove', DrumSection.verse);
+      expect(tomVerse.where((h) => pieceOf(h.drum) == DrumPiece.toms).length, greaterThan(8));
+      expect(hats(tomVerse), 0);
+      // ride pulse: the ride all through, the kick on every beat in the chorus
+      final pulse = generateBar(BarSpec(
+        style: styleDef('ride-pulse'),
+        settings: DrumSettings(),
+        section: DrumSection.chorus,
+      ));
+      for (final beat in [0, 4, 8, 12]) {
+        expect(pulse.any((h) => h.step == beat && h.drum == Drum.kick), isTrue);
+      }
+      expect(bars('ride-pulse', DrumSection.verse).any((h) => h.drum == Drum.ride), isTrue);
+      // half time: the backbeat on three
+      final half = bars('half-time-worship', DrumSection.chorus);
+      expect(half.where((h) => h.drum == Drum.snare && h.vel > 60).map((h) => h.step).toSet(), {8});
+    });
+
+    test('6/8 Worship plays a 4/4 song in two', () async {
+      final (_, d, _, _, _) = await _setUp();
+      expect(d.meter, Meter.four);
+      d.setStyle('worship-68');
+      expect(d.meter, Meter.sixEight);
+      expect(d.beatsPerBar, 6);
+    });
+  });
+
+  group('cajón', () {
+    List<DrumHit> bars(DrumSection sec, {Set<DrumPiece>? muted}) => [
+      for (var b = 0; b < 8; b++)
+        ...generateBar(BarSpec(
+          style: styleDef('cajon'),
+          settings: DrumSettings(muted: muted ?? {}, fills: 0.6),
+          section: sec,
+          bar: b,
+          seed: 9,
+          fillFrom: b == 7 ? 8 : null,
+          crash: b == 0,
+        )),
+    ];
+
+    test('its own group, with the Cajón kit', () {
+      final d = styleDef('cajon');
+      expect(d.style.group, 'Percussion');
+      expect(d.style.kitId, 'cajon');
+      expect(kitOf('cajon').group, 'Percussion');
+    });
+
+    test('bass, slap on the backbeat, taps; no cymbals, hats or toms', () {
+      for (final sec in DrumSection.values) {
+        final h = bars(sec);
+        expect(
+          h.where((x) => const {DrumPiece.hiHat, DrumPiece.cymbals, DrumPiece.toms}
+              .contains(pieceOf(x.drum)) && x.drum != Drum.hatPedal),
+          isEmpty,
+          reason: '$sec',
+        );
+        expect(h.any((x) => x.drum == Drum.kick && x.step == 0), isTrue);
+        expect(h.any((x) => x.drum == Drum.tap), isTrue, reason: '$sec');
+      }
+      final verse = bars(DrumSection.verse);
+      expect(
+        verse.any((x) => x.drum == Drum.snare && x.vel > 70 && (x.step == 4 || x.step == 12)),
+        isTrue,
+      );
+    });
+
+    test('the verse is sparser than the chorus; fills roll on the cajón', () {
+      final verse = bars(DrumSection.verse), chorus = bars(DrumSection.chorus);
+      double sum(List<DrumHit> h) => h.fold(0.0, (a, x) => a + x.vel);
+      expect(sum(chorus), greaterThan(sum(verse)));
+      final fill = verse.where((x) => x.step >= 8).toList();
+      expect(fill.where((x) => x.drum == Drum.snare || x.drum == Drum.tap ||
+          x.drum == Drum.sideStick).length, greaterThanOrEqualTo(2));
+      // the shaker is there to unmute
+      expect(bars(DrumSection.chorus).any((x) => x.drum == Drum.shaker), isTrue);
+      expect(
+        bars(DrumSection.chorus, muted: {DrumPiece.percussion})
+            .any((x) => x.drum == Drum.shaker),
+        isFalse,
+      );
+    });
+
+    test('the pack: bass, slap, tone and taps; what it lacks stays silent',
+        () async {
+      final sounds = readPack(await rootBundle.load('assets/drums/cajon.drk'), 22050);
+      for (final d in [Drum.kick, Drum.snare, Drum.sideStick, Drum.tap]) {
+        expect(sounds[d], isNotNull, reason: '$d');
+      }
+      expect(sounds[Drum.kick]!.map((s) => s.level).toSet().length, greaterThan(1));
+      final kit = await loadBundledKit('cajon', 22050);
+      expect(kit.pick(Drum.shaker, 90), isNotNull, reason: 'the shared shaker');
+      for (final d in [Drum.hatClosed, Drum.hatOpen, Drum.crash, Drum.ride,
+          Drum.rideBell, Drum.tomHigh, Drum.tomMid, Drum.tomFloor]) {
+        expect(kit.pick(d, 100), isNull, reason: '$d');
+      }
+    });
+  });
+
+  group('reverb', () {
+    Float32List click(int n) => Float32List(n)..[0] = 1..[1] = -0.6..[2] = 0.3;
+
+    test('a hit leaves a tail in the room; dry, nothing', () {
+      double after(double reverb) {
+        final m = DrumMixer(22050)..reverb = reverb;
+        m.add(0, click(64), 0.5, 0);
+        m.take(22050 ~/ 10); // the first 100 ms
+        final (l, r) = m.take(22050 ~/ 2);
+        return [...l, ...r].fold(0.0, (a, x) => a + x * x);
+      }
+      expect(after(0), 0);
+      expect(after(0.7), greaterThan(1e-6));
+      expect(after(1), greaterThan(after(0.3)));
+    });
+
+    test('the level glides when the slider moves (no jump)', () {
+      final m = DrumMixer(22050)..reverb = 0;
+      m.add(0, Float32List(22050)..fillRange(0, 22050, 0.3), 0.5, 0);
+      final (a, _) = m.take(1000);
+      m.reverb = 1;
+      final (b, _) = m.take(1000);
+      expect((b.first - a.last).abs(), lessThan(0.05));
+    });
+
+    test('saved with the song', () async {
+      final (model, d, _, a, _) = await _setUp();
+      expect(d.settings.reverb, closeTo(0.25, 1e-9));
+      d.update((s) => s.reverb = 0.6);
+      expect((model.songById(a.id)!.extra['drums'] as Map)['reverb'], 0.6);
+      expect(drumSettingsFromJson(drumSettingsToJson(d.settings)).reverb, 0.6);
+    });
+
+    test('stop: no more hits, the ring dies away, then the stream ends', () async {
+      final (_, d, out, _, _) = await _setUp();
+      d.update((s) => s.reverb = 0.8);
+      d.start();
+      await pumpEventQueue();
+      _hear(d, out, 1.0);
+      d.stop();
+      expect(d.state, DrummerState.stopped);
+      expect(d.debugPending, isEmpty);
+      expect(out.stops, 0, reason: 'still ringing');
+      _hear(d, out, 2.0);
+      expect(out.stops, 0);
+      _hear(d, out, 2.8);
+      expect(out.stops, 1);
+    });
+  });
+
   group('following the song', () {
     test('tapping a part in the panel while stopped starts on it', () async {
       final (_, d, _, _, _) = await _setUp();
@@ -532,7 +757,7 @@ void main() {
       for (final st in d.styles) {
         expect(d.kits.map((k) => k.id), contains(st.kitId));
       }
-      expect(d.kits.length, lessThanOrEqualTo(5));
+      expect(d.kits.length, lessThanOrEqualTo(6));
     });
 
     test('settings survive JSON', () {

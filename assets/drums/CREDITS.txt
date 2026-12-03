@@ -15,6 +15,9 @@ speakeasy.drk  Virtuosity Drums 0.925 by Versilian Studios and Karoryfer
                Samples (CC0 1.0), with the brushes from DRSKit 2.1 (CC-BY 4.0,
                as above).
 
+cajon.drk      Cajon from the Versilian Community Sample Library (Versilian
+               Studios, https://github.com/sgossner/VCSL), CC0 1.0.
+
 perc.drk       Hand percussion from Virtuosity Drums / VSCO 2 Community Edition
                (Versilian Studios, CC0 1.0); hand clap from the Versilian
                Community Sample Library (CC0 1.0).

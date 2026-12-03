@@ -82,6 +82,7 @@ Map<String, dynamic> drumSettingsToJson(DrumSettings s) => {
   'fills': _round(s.fills),
   'swing': _round(s.swing),
   'ghosts': _round(s.ghostNotes),
+  'reverb': _round(s.reverb),
   'muted': [for (final p in s.muted) p.name],
   'crash': s.crashOnEntry,
   'countIn': s.countIn,
@@ -117,6 +118,7 @@ DrumSettings drumSettingsFromJson(Object? j) {
   s.fills = n('fills', s.fills);
   s.swing = n('swing', s.swing);
   s.ghostNotes = n('ghosts', s.ghostNotes);
+  s.reverb = n('reverb', s.reverb);
   if (j['muted'] is List) {
     final names = DrumPiece.values.asNameMap();
     s.muted = {
@@ -305,7 +307,13 @@ class DrummerController extends ChangeNotifier implements DrummerApi {
     return (t ?? 90).clamp(40, 240).toDouble();
   }
 
-  Meter get meter => Meter.of(_song?.timeSignature ?? '');
+  Meter get meter {
+    final m = Meter.of(_song?.timeSignature ?? '');
+    // (a 6/8 style plays a 4/4 song in two, the song's beat a dotted quarter)
+    return m == Meter.four && _compound ? Meter.sixEight : m;
+  }
+
+  bool get _compound => styleDef((_windSettings ?? _settings).styleId).compound;
 
   @override
   int get beatsPerBar => switch (meter) {
@@ -320,7 +328,10 @@ class DrummerController extends ChangeNotifier implements DrummerApi {
   /// Seconds per sixteenth (6/8: a slow tempo counts dotted quarters).
   double get _stepSeconds {
     final b = bpm;
-    if (meter == Meter.sixEight) return b > 100 ? 30 / b : 60 / b / 6;
+    if (meter == Meter.sixEight) {
+      final written = Meter.of(_song?.timeSignature ?? '') == Meter.sixEight;
+      return written && b > 100 ? 30 / b : 60 / b / 6;
+    }
     return 60 / b / 4;
   }
 
@@ -508,6 +519,7 @@ class DrummerController extends ChangeNotifier implements DrummerApi {
     _windLevel = 0;
     _stopAt = null;
     _drainUntil = null;
+    _fadeFrom = null;
     output.volume = volume;
     output.start();
     _streaming = true;
@@ -521,13 +533,35 @@ class DrummerController extends ChangeNotifier implements DrummerApi {
     }
   }
 
+  /// Stops: no more hits; what is ringing (cymbals, the room) dies away
+  /// over a moment, then the stream ends.
   @override
   void stop() {
     if (_state == DrummerState.stopped && !_streaming) return;
-    _gen++;
-    _finish();
+    if (!_streaming || _mixer == null) {
+      _gen++;
+      _finish();
+      notifyListeners();
+      return;
+    }
+    final rate = _mixer!.rate;
+    _pending.clear();
+    _state = DrummerState.stopped;
+    _queued = null;
+    _windSettings = null;
+    _windLevel = 0;
+    _stopAt = _rendered;
+    _drainUntil = _rendered + (rate * 1.3).round();
+    _fadeFrom = _rendered;
+    _playing = _drumIndex(model.selectedPart) ?? _playing;
     notifyListeners();
   }
+
+  /// Where the stream fades to silence (a stop, the end of a wind-down).
+  int? _fadeFrom;
+
+  /// The mix's level into the limiter (headroom for a crash on a kick).
+  static const _master = 0.75;
 
   void _finish() {
     _state = DrummerState.stopped;
@@ -539,6 +573,7 @@ class DrummerController extends ChangeNotifier implements DrummerApi {
     _windLevel = 0;
     _stopAt = null;
     _drainUntil = null;
+    _fadeFrom = null;
     _windSettings = null;
     _playing = _drumIndex(model.selectedPart) ?? _playing;
     _barShown = -1;
@@ -594,7 +629,8 @@ class DrummerController extends ChangeNotifier implements DrummerApi {
       if (_drainUntil != null && _rendered >= _drainUntil!) break;
       if (_drainUntil == null && _rendered >= _nextBarFrame) {
         if (_stopAt != null) {
-          _drainUntil = _stopAt! + rate * 2;
+          _drainUntil = _stopAt! + (rate * 2.5).round();
+          _fadeFrom = _drainUntil! - rate;
         } else {
           _planNextBar();
         }
@@ -610,7 +646,14 @@ class DrummerController extends ChangeNotifier implements DrummerApi {
         final s = kit.pick(p.drum, p.vel);
         if (s != null) mixer.add(p.frame, s.$1, s.$2, panOf(p.drum));
       }
-      final (l, r) = mixer.take(n, level: 0.9);
+      mixer.reverb = (_windSettings ?? _settings).reverb;
+      double lv(int f) {
+        final from = _fadeFrom, to = _drainUntil;
+        if (from == null || to == null || f <= from) return _master;
+        return _master * (1 - (f - from) / math.max(1, to - from)).clamp(0.0, 1.0);
+      }
+
+      final (l, r) = mixer.take(n, level: lv(_rendered), levelEnd: lv(upTo));
       output.write(l, r);
       _rendered = upTo;
     }

@@ -57,6 +57,7 @@ class KitSounds {
     Drum.brushSweep => (Drum.shaker, 0.5),
     Drum.clap => (Drum.handClap, 1),
     Drum.handClap => (Drum.clap, 1),
+    Drum.tap => (Drum.sideStick, 0.45),
     Drum.crash2 => (Drum.crash, 0.8),
     Drum.hatHalf => (Drum.hatOpen, 0.6),
     Drum.rimshot => (Drum.snare, 1.15),
@@ -68,7 +69,7 @@ class KitSounds {
 
 /// Each drum's place in the mix.
 double mixLevel(Drum d) => switch (d) {
-  Drum.kick => 1.0,
+  Drum.kick => 0.85,
   Drum.snare => 0.85,
   Drum.sideStick => 0.6,
   Drum.rimshot => 0.9,
@@ -88,6 +89,7 @@ double mixLevel(Drum d) => switch (d) {
   Drum.shaker => 0.28,
   Drum.cowbell => 0.32,
   Drum.handClap => 0.5,
+  Drum.tap => 0.55,
 };
 
 /// Where each drum sits, left (−1) to right, as the audience hears it.
@@ -442,6 +444,8 @@ _Hit? _recipe(bool k808, Drum d) {
       return _Hit(noise: nz(0.5, 0.18, 2, 8000, 1.0), metal: (0.3, 0.2, 2.2, 9000, 6000), gain: 0.4, seconds: 0.3);
     case Drum.shaker:
       return _Hit(noise: nz(0.7, 0.06, 1, 6000, 0.8, 0.012), gain: 0.35, seconds: 0.12);
+    case Drum.tap:
+      return _Hit(noise: nz(0.5, 0.05, 2, 1800, 0.9, 0.002), gain: 0.35, seconds: 0.1);
     case Drum.cowbell:
       return const _Hit(
         tones: [(540, 540, 0.01, 0.5, 0.3), (800, 800, 0.01, 0.5, 0.25)],
@@ -503,13 +507,42 @@ class DrumMixer {
     }
   }
 
-  /// The next [frames] (soft-limited), cleared behind.
-  (Float32List, Float32List) take(int frames, {double level = 1}) {
+  /// The room: 0 dry .. 1 a big hall (the level glides there, so moving
+  /// the slider never clicks; the tail keeps ringing across bars).
+  double reverb = 0;
+  double _wet = 0;
+  DrumReverb? _room;
+
+  /// The next [frames] (with the room, soft-limited), cleared behind.
+  (Float32List, Float32List) take(
+    int frames, {
+    double level = 1,
+    double? levelEnd,
+  }) {
+    final step = levelEnd == null ? 0.0 : (levelEnd - level) / frames;
     final l = Float32List(frames), r = Float32List(frames);
     var at = head % capacity;
+    final target = reverb.clamp(0.0, 1.0);
+    final glide = 1 - math.exp(-1 / (0.05 * rate));
+    final useRoom = target > 0.0005 || _wet > 0.0005;
+    final room = useRoom ? (_room ??= DrumReverb(rate)) : _room;
     for (var i = 0; i < frames; i++) {
-      l[i] = _limit(_l[at] * level);
-      r[i] = _limit(_r[at] * level);
+      var dl = _l[at], dr = _r[at];
+      if (useRoom) {
+        _wet += (target - _wet) * glide;
+        room!.size = 0.55 + 0.4 * target;
+        final (wl, wr) = room.run(dl, dr);
+        // (wet up; the dry a little down as the room grows)
+        final w = _wet * 1.6;
+        dl = dl * (1 - 0.2 * _wet) + wl * w;
+        dr = dr * (1 - 0.2 * _wet) + wr * w;
+      } else if (room != null && _wet != 0) {
+        _wet = 0;
+        room.clear();
+      }
+      final g = level + step * i;
+      l[i] = _limit(dl * g);
+      r[i] = _limit(dr * g);
       _l[at] = 0;
       _r[at] = 0;
       if (++at == capacity) at = 0;
@@ -528,4 +561,95 @@ class DrumMixer {
     if (a <= 0.8) return x;
     return x.sign * (0.8 + 0.2 * _tanh((a - 0.8) / 0.2));
   }
+}
+
+/// A room for the drums: Freeverb's damped combs and allpasses (stereo,
+/// the right side's delays a little longer), fed through a high-pass so
+/// the kick stays dry and tight. [size] 0..1 sets how long it rings.
+class DrumReverb {
+  final List<_Comb> _cl, _cr;
+  final List<_Allpass> _al, _ar;
+  double _hpL = 0, _hpR = 0, _xl = 0, _xr = 0;
+  final double _hp;
+  double size = 0.7;
+
+  static const _combs = [1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617];
+  static const _alls = [556, 441, 341, 225];
+
+  DrumReverb(int rate)
+    : _cl = [for (final d in _combs) _Comb(_scale(d, rate))],
+      _cr = [for (final d in _combs) _Comb(_scale(d + 23, rate))],
+      _al = [for (final d in _alls) _Allpass(_scale(d, rate))],
+      _ar = [for (final d in _alls) _Allpass(_scale(d + 23, rate))],
+      _hp = math.exp(-2 * math.pi * 220 / rate);
+
+  static int _scale(int d, int rate) => math.max(1, (d * rate / 44100).round());
+
+  (double, double) run(double l, double r) {
+    // one-pole high-pass on the send
+    _hpL = _hp * (_hpL + l - _xl);
+    _hpR = _hp * (_hpR + r - _xr);
+    _xl = l;
+    _xr = r;
+    final x = (_hpL + _hpR) * 0.012;
+    final fb = 0.7 + 0.26 * size.clamp(0.0, 1.0);
+    var wl = 0.0, wr = 0.0;
+    for (final c in _cl) {
+      wl += c.run(x, fb);
+    }
+    for (final c in _cr) {
+      wr += c.run(x, fb);
+    }
+    for (final a in _al) {
+      wl = a.run(wl);
+    }
+    for (final a in _ar) {
+      wr = a.run(wr);
+    }
+    return (wl, wr);
+  }
+
+  void clear() {
+    for (final c in [..._cl, ..._cr]) {
+      c.clear();
+    }
+    for (final a in [..._al, ..._ar]) {
+      a.clear();
+    }
+  }
+}
+
+class _Comb {
+  final Float32List _buf;
+  int _i = 0;
+  double _low = 0;
+  _Comb(int size) : _buf = Float32List(size);
+
+  double run(double x, double feedback) {
+    final y = _buf[_i];
+    _low = y * 0.6 + _low * 0.4; // damping: the tail darkens
+    _buf[_i] = x + _low * feedback;
+    if (++_i == _buf.length) _i = 0;
+    return y;
+  }
+
+  void clear() {
+    _buf.fillRange(0, _buf.length, 0);
+    _low = 0;
+  }
+}
+
+class _Allpass {
+  final Float32List _buf;
+  int _i = 0;
+  _Allpass(int size) : _buf = Float32List(size);
+
+  double run(double x) {
+    final b = _buf[_i];
+    _buf[_i] = x + b * 0.5;
+    if (++_i == _buf.length) _i = 0;
+    return b - x;
+  }
+
+  void clear() => _buf.fillRange(0, _buf.length, 0);
 }

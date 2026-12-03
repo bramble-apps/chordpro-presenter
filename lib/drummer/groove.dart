@@ -33,6 +33,9 @@ enum Drum {
   shaker,
   cowbell,
   handClap,
+
+  /// A soft tap with the fingers (the cajón's ghost strokes).
+  tap,
 }
 
 /// The mute button a drum belongs to.
@@ -43,6 +46,7 @@ DrumPiece pieceOf(Drum d) => switch (d) {
   Drum.rimshot ||
   Drum.brushTap ||
   Drum.brushSweep ||
+  Drum.tap ||
   Drum.clap => DrumPiece.snare,
   Drum.hatClosed ||
   Drum.hatPedal ||
@@ -340,7 +344,7 @@ List<DrumHit> generateBar(BarSpec spec) {
       _fill(spec, perf, rng, b);
     }
     if (spec.crash && spec.windDown == 0) {
-      b.hit(0, Drum.crash, 110 * loudScale);
+      if (!spec.style.cajon) b.hit(0, Drum.crash, 110 * loudScale);
       b.hit(0, Drum.kick, 110 * loudScale);
     }
   }
@@ -374,7 +378,8 @@ Drum _backbeat(BarSpec spec, Perf perf) {
               perf.loudness < 0.45) ||
           (st.worship &&
               spec.section == DrumSection.verse &&
-              perf.loudness < 0.55);
+              perf.loudness < 0.55) ||
+          (st.stickIn.contains(spec.section) && perf.loudness < 0.8);
       if (soft && !st.clapSnare) return Drum.sideStick;
       return Drum.snare;
   }
@@ -411,16 +416,25 @@ void _groove(BarSpec spec, Perf perf, DrumRng rng, _Bar b) {
       b.hit(n - 1, Drum.snare, 84 * loudScale);
     }
   }
-  final worshipDrive = st.worship &&
-      spec.section == DrumSection.chorus &&
-      loud > 0.6 &&
-      m == Meter.four;
+  // Kick on every beat: worship choruses that drive, and "pulse" builds.
+  final pulse = !winding &&
+      ((st.worship &&
+              spec.section == DrumSection.chorus &&
+              loud > 0.6 &&
+              m == Meter.four) ||
+          (st.pulseIn.contains(spec.section) && loud > 0.35));
+  // A tom groove keeps time on the toms: no backbeat under it.
+  final tomGroove = !winding &&
+      st.tomGrooveIn.contains(spec.section) &&
+      !s.muted.contains(DrumPiece.toms);
+  final beatSteps = m == Meter.sixEight ? 6 : 4;
   for (var i = 0; i < n; i++) {
     var k = _feel(kick, feel, bar, i);
-    if (worshipDrive && i % 4 == 0) k = 'x';
-    final sn = st.trap || feel == DrumTimeFeel.half
+    if (pulse && i % beatSteps == 0) k = 'x';
+    var sn = st.trap || st.halfTime || feel == DrumTimeFeel.half
         ? (i == n ~/ 2 ? 'X' : (_ch(snare, i) == 'g' ? 'g' : '.'))
         : _feel(snare, feel, bar, i);
+    if (tomGroove && sn != '.') sn = '.';
     if (i >= fillFrom && i != fillFrom) {
       if (k != '.' && i % 4 == 0) b.hit(i, Drum.kick, 90 * loudScale);
       continue;
@@ -481,12 +495,32 @@ void _groove(BarSpec spec, Perf perf, DrumRng rng, _Bar b) {
   // Time keeping: hats, or the ride.
   final stop = math.min(fillFrom, n);
   final useRide = st.ride ||
+      (st.rideIn.contains(spec.section) && !tomGroove) ||
       ((spec.section == DrumSection.chorus ||
               spec.section == DrumSection.bridge ||
               spec.section == DrumSection.instrumental) &&
           st.rideInChorus * loud > 0.32 &&
           !winding);
-  if (!useRide) {
+  if (tomGroove) {
+    // the toms carry the time (X floor-tom accent, x floor, m mid, h high),
+    // the hat's foot on the backbeats
+    final pat = st.tomPatterns[_vary(cx)];
+    for (var i = 0; i < stop; i++) {
+      final c = _ch(pat, i);
+      final drum = switch (c) {
+        'X' || 'x' => Drum.tomFloor,
+        'm' => Drum.tomMid,
+        'h' => Drum.tomHigh,
+        _ => null,
+      };
+      if (drum != null) {
+        b.hit(i, drum, (c == 'X' ? 92 : 72) * loudScale * (i % beatSteps == 0 ? 1 : 0.85));
+      }
+    }
+    for (final i in bb) {
+      if (i < stop) b.hit(i, Drum.hatPedal, 50 + 12 * loud);
+    }
+  } else if (!useRide) {
     final bark = bar.isOdd && !winding && rng.chance(0.35);
     var wasOpen = false;
     final hatOpen = (0.35 + math.max(0, loud - 0.6) * 0.8).clamp(0.0, 1.0);
@@ -497,10 +531,15 @@ void _groove(BarSpec spec, Perf perf, DrumRng rng, _Bar b) {
         bar,
         i,
       );
-      var v = _baseVel(c) * loudScale * 0.85;
+      var v = _baseVel(c) * loudScale * 0.85 * st.hatLevel;
       if (v <= 0) continue;
       if (st.brush) {
         b.hit(i, Drum.hatPedal, 50 + 14 * loud);
+        continue;
+      }
+      if (st.cajon) {
+        // finger taps on the face, a little louder on the beat
+        b.hit(i, Drum.tap, v * (i % beatSteps == 0 ? 0.75 : 0.6));
         continue;
       }
       if (bark && i == n - 2 && i.isEven && c != '.') {
@@ -549,16 +588,33 @@ void _groove(BarSpec spec, Perf perf, DrumRng rng, _Bar b) {
     }
   } else {
     // The ride: quarters to the jazz pattern ("ding, ding-a ding").
-    final v = st.ride ? (cx < 0.25 ? 2 : 3) : (cx < 0.5 ? 2 : 4);
+    final open = spec.section != DrumSection.verse &&
+        spec.section != DrumSection.intro;
+    final v = st.ride
+        ? (cx < 0.25 ? 2 : 3)
+        : st.rideIn.contains(spec.section)
+        ? (open && cx >= 0.2 ? 4 : 2)
+        : (cx < 0.5 ? 2 : 4);
+    // (worship choruses played loud lean on the bell)
+    final bell = st.rideIn.isNotEmpty &&
+        spec.section == DrumSection.chorus &&
+        loud > 0.9;
+    final quiet = spec.section == DrumSection.verse ||
+        spec.section == DrumSection.intro;
     for (var i = 0; i < stop; i++) {
-      final on = switch (v) {
-        2 => i % 4 == 0 || (st.ride && i % 8 == 6),
-        3 => i % 4 == 0 || (i % 8 == 6),
-        _ => i.isEven,
-      };
+      final on = m == Meter.sixEight && !st.ride
+          ? (v == 2 ? i % 6 == 0 || i % 6 == 4 : i.isEven)
+          : switch (v) {
+              2 => i % 4 == 0 || (st.ride && i % 8 == 6),
+              3 => i % 4 == 0 || (i % 8 == 6),
+              _ => i.isEven,
+            };
       if (!on) continue;
-      final acc = i % 4 == 0 ? 100.0 : 78.0;
-      if (!st.ride && cx > 0.75 && i % 4 == 0 && rng.chance(0.4)) {
+      final down = i % beatSteps == 0;
+      final acc = (down ? 100.0 : 78.0) * (quiet && !st.ride ? 0.8 : 1);
+      if (bell && down) {
+        b.hit(i, Drum.rideBell, acc * loudScale * 0.9);
+      } else if (!st.ride && cx > 0.75 && i % 4 == 0 && rng.chance(0.4)) {
         b.hit(i, Drum.rideBell, acc * loudScale * 0.85);
       } else {
         b.hit(i, Drum.ride, acc * loudScale);
@@ -580,14 +636,20 @@ void _groove(BarSpec spec, Perf perf, DrumRng rng, _Bar b) {
       : loud > 0.72 && spec.section == DrumSection.chorus
       ? 4
       : 0;
-  if (every > 0 && bar % every == 0 && bar > 0 && fillFrom > 0 && !st.ride) {
+  if (every > 0 &&
+      bar % every == 0 &&
+      bar > 0 &&
+      fillFrom > 0 &&
+      !st.ride &&
+      !st.cajon) {
     b.hit(0, Drum.crash, (96 + rng.pm() * 6) * loudScale);
     b.hit(0, Drum.kick, 100 * loudScale);
   }
 
   // Toms: worship builds pulse on the floor tom.
-  final useToms = !s.muted.contains(DrumPiece.toms) && !winding;
-  if (useToms && st.worship) {
+  final useToms =
+      !s.muted.contains(DrumPiece.toms) && !winding && !st.cajon;
+  if (useToms && st.worship && !tomGroove) {
     if (spec.section == DrumSection.preChorus ||
         spec.section == DrumSection.breakdown ||
         (spec.section == DrumSection.bridge && loud < 0.75)) {
@@ -692,13 +754,16 @@ void _fill(BarSpec spec, Perf perf, DrumRng rng, _Bar b) {
   final n = m.steps, g = m.group, from = spec.fillFrom;
   final cx = perf.complexity, loud = perf.loudness;
   final loudScale = 0.55 + 0.5 * loud;
-  final useToms = !s.muted.contains(DrumPiece.toms) &&
-      rng.chance(st.toms * math.pow(math.max(0, 1.25 - cx), 2) + 0.15);
+  final useToms = st.cajon ||
+      (!s.muted.contains(DrumPiece.toms) &&
+          rng.chance(st.toms * math.pow(math.max(0, 1.25 - cx), 2) + 0.15));
   final trend = spec.trend;
   final build = trend > 0.15, release = trend < -0.15;
   final beats = math.max(1, ((n - from) / g).ceil());
   final snare = st.brush ? Drum.brushTap : Drum.snare;
-  final kit = [snare, Drum.tomHigh, Drum.tomMid, Drum.tomFloor];
+  final kit = st.cajon
+      ? [Drum.tap, Drum.snare, Drum.sideStick, Drum.kick]
+      : [snare, Drum.tomHigh, Drum.tomMid, Drum.tomFloor];
   final startAt = !useToms ? 0 : (rng.chance(0.3) ? 1 : 0);
   Drum drumAt(double pos) => !useToms
       ? snare
@@ -744,7 +809,8 @@ int? _hand(Drum d) => switch (d) {
   Drum.sideStick ||
   Drum.rimshot ||
   Drum.brushTap ||
-  Drum.brushSweep => 1,
+  Drum.brushSweep ||
+  Drum.tap => 1,
   Drum.tomHigh || Drum.tomMid || Drum.tomFloor => 2,
   Drum.ride || Drum.rideBell => 3,
   Drum.hatClosed || Drum.hatOpen || Drum.hatHalf => 4,

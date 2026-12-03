@@ -897,7 +897,7 @@ class _GroovePainter extends CustomPainter {
       old.edge != edge;
 }
 
-/// Details: five upright sliders with their values.
+/// Details: six upright sliders with their values.
 class _Details extends StatelessWidget {
   final DrummerApi drummer;
   const _Details({required this.drummer});
@@ -943,6 +943,7 @@ class _Details extends StatelessWidget {
         slider('Fills', s.fills, (s, v) => s.fills = v),
         slider('Swing', s.swing, (s, v) => s.swing = v),
         slider('Ghosts', s.ghostNotes, (s, v) => s.ghostNotes = v),
+        slider('Reverb', s.reverb, (s, v) => s.reverb = v),
       ],
     );
   }
