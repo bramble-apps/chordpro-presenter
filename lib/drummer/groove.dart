@@ -241,6 +241,11 @@ int fillStart(Meter meter, double fills, {double trend = 0}) {
   return math.max(0, from);
 }
 
+/// The Fills slider as the pad's complexity shapes it: simple playing
+/// all but drops fills, complex playing fills more and longer.
+double effectiveFills(double fills, double complexity) =>
+    (fills * (0.15 + 1.5 * complexity.clamp(0.0, 1.0))).clamp(0.0, 1.0);
+
 /// Bars between fills at phrase ends (Echoes: 4 when simple, 8 when
 /// complex at the default amount, 2 when fills are high).
 int phraseLength(double fills, double complexity) => fills > 0.8
@@ -248,6 +253,17 @@ int phraseLength(double fills, double complexity) => fills > 0.8
     : fills + (1 - complexity) * 0.25 > 0.55
     ? 4
     : 8;
+
+/// A ghost note's velocity: always soft (under the snare's middle layer),
+/// a touch softer when the groove is soft, a touch firmer with the slider.
+double ghostVel(Perf perf) =>
+    (26 + 12 * perf.ghost) * (0.8 + 0.2 * loudCurve(perf.loudness)).clamp(0.0, 1.0);
+
+/// Whether a ghost note plays at this place: a fixed roll per spot (so the
+/// slider never re-rolls the rest of the groove), more spots as it rises.
+bool ghostAt(BarSpec spec, int step, double chance) =>
+    chance > 0 &&
+    _hashPm(spec.seed ^ 0x6705, spec.bar * 64 + step) * 0.5 + 0.5 < chance;
 
 /// Loudness → velocity scale: soft stays soft, a calm middle, loud
 /// opens up at the top (the Groove pad's soft ↔ loud).
@@ -348,6 +364,14 @@ List<DrumHit> generateBar(BarSpec spec) {
       0,
     );
   }
+  // The pad's complexity also sets how many ghost notes there are.
+  perf = Perf(
+    perf.complexity,
+    perf.loudness,
+    perf.fills,
+    perf.swing,
+    (perf.ghost * (0.1 + 1.6 * perf.complexity)).clamp(0.0, 1.0),
+  );
   final loudScale = loudCurve(perf.loudness);
   if (spec.countIn) {
     for (final c in m.clicks) {
@@ -370,6 +394,7 @@ List<DrumHit> generateBar(BarSpec spec) {
     }
   }
   var hits = b.out;
+  if (!spec.countIn && spec.windDown < 2) _dynamics(spec, perf, hits);
   _twoHands(hits);
   hits = _dedupe(hits);
   hits = _shape(spec, perf, hits);
@@ -392,7 +417,8 @@ Drum _backbeat(BarSpec spec, Perf perf) {
     case DrumSnare.rimshot:
       return Drum.rimshot;
     case DrumSnare.automatic:
-      final soft = perf.loudness < 0.22 ||
+      if (perf.loudness > 0.86 && st.rimshotLoud) return Drum.rimshot;
+      final soft = (perf.loudness < 0.3 && !st.electronic) ||
           (st.softSideStick && perf.loudness < 0.32) ||
           (st.softSideStick &&
               spec.section == DrumSection.intro &&
@@ -403,6 +429,43 @@ Drum _backbeat(BarSpec spec, Perf perf) {
           (st.stickIn.contains(spec.section) && perf.loudness < 0.8);
       if (soft && !st.clapSnare) return Drum.sideStick;
       return Drum.snare;
+  }
+}
+
+/// The pad's loudness changes what plays, not only how hard: played soft,
+/// the cymbals drop out and the hats keep only the beats (no toms outside
+/// fills); played loud, crashes mark the phrase and the hats open up.
+void _dynamics(BarSpec spec, Perf perf, List<DrumHit> hits) {
+  final st = spec.style, m = spec.meter, loud = perf.loudness;
+  final beat = m == Meter.sixEight ? 6 : 4;
+  final n = m.steps;
+  if (loud < 0.3) {
+    // soft and simple: the hats on one and three only, nothing extra
+    final hatEvery = perf.complexity < 0.3 ? beat * 2 : beat;
+    hits.removeWhere((h) =>
+        const {Drum.ride, Drum.rideBell, Drum.crash, Drum.crash2, Drum.hatOpen, Drum.hatHalf}
+            .contains(h.drum) ||
+        ((h.drum == Drum.hatClosed || h.drum == Drum.tap) && h.step % hatEvery != 0) ||
+        (h.drum == Drum.hatPedal && perf.complexity < 0.3) ||
+        (h.drum == Drum.kick && perf.complexity < 0.3 && h.step % beat != 0) ||
+        (pieceOf(h.drum) == DrumPiece.toms && h.step < spec.fillFrom && !st.tomGrooveIn.contains(spec.section)));
+    return;
+  }
+  if (loud > 0.75 && spec.windDown == 0 && !st.ride && !st.brush && !st.cajon) {
+    final big = spec.section == DrumSection.chorus ||
+        spec.section == DrumSection.instrumental ||
+        (!st.worship && spec.section != DrumSection.intro);
+    if (big && spec.bar % 2 == 0 && !hits.any((h) => h.drum == Drum.crash && h.step == 0)) {
+      hits.add(DrumHit(0, Drum.crash, (st.worship ? 80 : 90) * loudCurve(loud)));
+      if (!hits.any((h) => h.drum == Drum.kick && h.step == 0)) {
+        hits.add(DrumHit(0, Drum.kick, 100 * loudCurve(loud)));
+      }
+    }
+    // the hat opens on the last off-beat
+    final i = hits.indexWhere((h) => h.drum == Drum.hatClosed && h.step == n - 2);
+    if (i >= 0 && spec.fillFrom >= n) {
+      hits[i] = DrumHit(n - 2, Drum.hatOpen, hits[i].vel * 1.1, hits[i].offset);
+    }
   }
 }
 
@@ -424,7 +487,8 @@ void _groove(BarSpec spec, Perf perf, DrumRng rng, _Bar b) {
   final kv = bar.isOdd && rng.chance(0.4)
       ? (ki < 4 && (ki == 0 || rng.chance(0.5)) ? ki + 1 : ki - 1)
       : ki;
-  final hv = math.min(4, ((cx * 0.7 + loud * 0.3) * 4.4).floor()).clamp(0, 4);
+  // hats: busier with complexity (loudness opens them, see _dynamics)
+  final hv = _vary(cx);
   final (kick, snare, hatPat) = _patterns(st, m, ki, kv, hv);
   if (!winding &&
       fillFrom == n &&
@@ -478,8 +542,8 @@ void _groove(BarSpec spec, Perf perf, DrumRng rng, _Bar b) {
           b.hit(i, backbeat, soft ? v * 0.9 : v);
         }
       case 'g':
-        if (!soft && rng.chance(0.35 + perf.ghost * 0.65) && perf.ghost > 0) {
-          b.hit(i, Drum.snare, (38 + 16 * perf.ghost) * st.ghosts.clamp(0.5, 1.2));
+        if (!soft && ghostAt(spec, i, (0.35 + perf.ghost * 0.65) * (perf.ghost > 0 ? 1 : 0))) {
+          b.hit(i, Drum.snare, ghostVel(perf));
         }
       default:
         final w = m != Meter.four
@@ -496,17 +560,25 @@ void _groove(BarSpec spec, Perf perf, DrumRng rng, _Bar b) {
                 5 || 13 => 0.25,
                 _ => 0.1,
               };
+        // (only between the main notes: never where the kick plays, never
+        // next to the backbeat's own stroke)
         if (!soft &&
             !st.clapSnare &&
             k == '.' &&
-            rng.chance(perf.ghost * st.ghosts * cx * 0.4 * w)) {
-          b.hit(i, Drum.snare, 34 + 16 * perf.ghost + rng.pm() * 5);
+            ghostAt(spec, i, perf.ghost * st.ghosts * cx * 0.4 * w)) {
+          b.hit(i, Drum.snare, ghostVel(perf) * 0.95);
         }
     }
   }
 
   // Brushes: the sweep keeps circling (a long swell every two beats, each
   // fading in over the last), taps between when busy.
+  if (st.brush && cx >= 0.5) {
+    // busier brushes: taps on the off-beats
+    for (var i = 2; i < math.min(fillFrom, n); i += 4) {
+      b.hit(i, Drum.brushTap, (34 + 20 * cx) * loudScale);
+    }
+  }
   if (st.brush) {
     for (var i = 0; i < math.min(fillFrom, n); i += m.group == 6 ? 6 : 8) {
       b.hit(i, Drum.brushSweep, (62 + 14 * loud) * (i == 0 ? 1.05 : 1));
@@ -578,7 +650,12 @@ void _groove(BarSpec spec, Perf perf, DrumRng rng, _Bar b) {
         b.hit(i, Drum.hatOpen, v);
         wasOpen = !st.electronic;
       } else {
-        b.hit(i, Drum.hatClosed, c == 'g' ? v * 0.8 : v);
+        if (c != 'g') {
+          b.hit(i, Drum.hatClosed, v);
+        } else if (ghostAt(spec, i + 32, perf.ghost * 2.5)) {
+          // a ghost hat: soft, with the slider
+          b.hit(i, Drum.hatClosed, math.min(v * 0.7, 34));
+        }
       }
     }
     // Trap: hat rolls (triplets, 32nds) into a beat.
@@ -782,12 +859,24 @@ void _worship(BarSpec spec, Perf perf, DrumRng rng, _Bar b) {
         if (i < stop) b.hit(i, Drum.hatPedal, 42);
       }
     } else if (st.rideIn.contains(here)) {
-      ride(eighths: cx >= 0.6 && here != DrumSection.verse, level: level);
-      for (final i in back) {
-        if (i < stop) b.hit(i, Drum.hatPedal, 42);
+      ride(
+        eighths: cx >= (st.rideIn.contains(DrumSection.verse) ? 0.3 : 0.45) &&
+            here != DrumSection.verse,
+        level: level,
+      );
+      if (cx >= 0.4) {
+        for (final i in back) {
+          if (i < stop) b.hit(i, Drum.hatPedal, 42);
+        }
       }
     } else if (here != DrumSection.verse || st.verseHats) {
-      hats(level, eighths: here != DrumSection.verse || cx >= 0.5);
+      hats(level, eighths: cx >= (here == DrumSection.verse ? 0.5 : 0.25));
+      if (cx >= 0.75 && here != DrumSection.verse) {
+        // sixteenth pickups into the next bar
+        for (final i in [n - 1, n - 3]) {
+          if (i < stop) b.hit(i, Drum.hatClosed, 38 * st.hatLevel * ls);
+        }
+      }
     }
   }
 
@@ -821,20 +910,46 @@ void _worship(BarSpec spec, Perf perf, DrumRng rng, _Bar b) {
       kick(0, 92);
       if (cx >= 0.35) kick(8, 76);
       if (cx >= 0.65) kick(10, 68);
-      if (!st.tomGrooveIn.contains(DrumSection.verse)) backbeat(78);
+      if (cx >= 0.85) kick(six ? 4 : 3, 62);
+      if (!st.tomGrooveIn.contains(DrumSection.verse)) {
+        if (cx < 0.2) {
+          // the sparsest verse: one stroke a bar
+          final i = back.last;
+          if (i < stop) b.hit(i, snareSoft, 78 * ls);
+        } else {
+          backbeat(78);
+        }
+        if (cx >= 0.6) {
+          // soft taps between (cross-stick ghosts, with the slider)
+          for (final i in six ? [10] : [7, 15]) {
+            if (i < stop && ghostAt(spec, i, perf.ghost * 2)) {
+              b.hit(i, Drum.sideStick, ghostVel(perf));
+            }
+          }
+        }
+      }
       timeIn(DrumSection.verse, level: 0.85);
+      if (cx >= 0.75 && !st.verseHats && !st.rideIn.contains(DrumSection.verse)) {
+        hats(0.55); // a light quarter-note hat once it gets busy
+      }
     case DrumSection.preChorus:
       final pulse = st.pulseIn.contains(sec) || ramp(0) >= 0.5;
       for (var i = 0; i < n; i += beat) {
         if (i == 0 || pulse || i == n ~/ 2) kick(i, i == 0 ? 92 : 80);
       }
-      floorTom((i) => 50 + 46 * ramp(i));
+      floorTom((i) => 50 + 46 * ramp(i), eighths: cx >= 0.3);
+      if (cx >= 0.75 && toms) {
+        // sixteenths on the last beat
+        for (var i = n - beat + 1; i < stop; i += 2) {
+          b.hit(i, Drum.tomFloor, (60 + 30 * ramp(i)) * ls);
+        }
+      }
       backbeat(st.halfTime ? 84 : 74 + 16 * ramp(0),
           drum: st.stickIn.contains(sec) ? Drum.sideStick : Drum.snare);
       if (!toms) hats(0.8, eighths: true);
     case DrumSection.chorus || DrumSection.instrumental:
       kick(0, 100);
-      final pulse = st.pulseIn.contains(DrumSection.chorus);
+      final pulse = st.pulseIn.contains(DrumSection.chorus) && cx >= 0.3;
       if (pulse) {
         for (var i = beat; i < n; i += beat) {
           kick(i, 84);
@@ -843,9 +958,27 @@ void _worship(BarSpec spec, Perf perf, DrumRng rng, _Bar b) {
         if (!six) kick(st.halfTime ? 10 : 8, 90);
         if (cx >= 0.4) kick(six ? 10 : 7, 74);
         if (cx >= 0.7) kick(six ? 4 : 14, 70);
+        if (cx >= 0.85) kick(six ? 2 : 3, 66);
+      }
+      if (cx < 0.25 && !pulse) {
+        // simple: one and three only
+        b.out.removeWhere((h) => h.drum == Drum.kick && h.step % beat != 0);
       }
       backbeat(100, drum: Drum.snare);
+      if (cx >= 0.7) {
+        // ghost strokes before the backbeats
+        for (final i in six ? [4, 10] : [3, 11, 15]) {
+          if (i < stop && ghostAt(spec, i, perf.ghost * 2)) {
+            b.hit(i, Drum.snare, ghostVel(perf));
+          }
+        }
+      }
       timeIn(DrumSection.chorus, level: 1);
+      if (st.chorusToms && toms) {
+        for (var i = 0; i < stop; i += beat * 2) {
+          b.hit(i, Drum.tomFloor, 70 * ls);
+        }
+      }
       if (st.tomGrooveIn.isNotEmpty && toms) {
         // the big tom chorus: floor tom with the kick
         for (var i = 0; i < stop; i += beat) {
@@ -996,15 +1129,20 @@ void _twoHands(List<DrumHit> hits) {
             }.contains(h.drum),
       );
     }
+    // (a ghost note gives way to everything else)
+    int? rank(DrumHit h) {
+      final r = _hand(h.drum);
+      return r == 1 && h.vel < 46 ? 5 : r;
+    }
+
     final ranks = <int>{
       for (final h in hits)
-        if (h.step == st && h.offset >= 0 && _hand(h.drum) != null)
-          _hand(h.drum)!,
+        if (h.step == st && h.offset >= 0 && rank(h) != null) rank(h)!,
     }.toList()..sort();
     if (ranks.length > 2) {
       final keep = ranks.take(2).toSet();
       hits.removeWhere((h) {
-        final r = _hand(h.drum);
+        final r = rank(h);
         return h.step == st && r != null && !keep.contains(r);
       });
     }
@@ -1044,12 +1182,17 @@ double _smooth(int seed, double pos, double period) {
 /// accent shapes; then velocities into 1..127.
 List<DrumHit> _shape(BarSpec spec, Perf perf, List<DrumHit> hits) {
   final st = spec.style, m = spec.meter;
-  final rng = DrumRng(spec.seed * 31 + spec.bar);
   final who = st.style.id.codeUnits.fold(0x811c9dc5, (h, c) => ((h ^ c) * 0x01000193) & 0xffffffff);
   const humanize = 0.35;
   final barStep = spec.bar * m.steps;
   final out = <DrumHit>[];
   for (final h in hits) {
+    // (each hit's own small variation: adding or removing a note, a ghost
+    // say, never moves the others)
+    final rng = DrumRng(
+      spec.seed * 31 + spec.bar * 977 + h.step * 131 + h.drum.index * 17 +
+          (h.offset < 0 ? 7 : 0),
+    );
     final i = h.step;
     var t = h.offset;
     final swung = m != Meter.sixEight &&

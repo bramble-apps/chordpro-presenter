@@ -220,7 +220,10 @@ class DrummerController extends ChangeNotifier implements DrummerApi {
         ? drumSettingsFromJson(own)
         : last.isNotEmpty
         ? drumSettingsFromJson(last)
-        : DrumSettings(swing: styleDefs.first.swing);
+        : DrumSettings(
+            swing: styleDefs.first.swing,
+            ghostNotes: styleDefs.first.ghostDefault,
+          );
   }
 
   void _save() => model.saveDrums(model.currentSong, drumSettingsToJson(_settings));
@@ -245,6 +248,7 @@ class DrummerController extends ChangeNotifier implements DrummerApi {
       s.styleId = d.style.id;
       if (!s.kitChosen) s.kitId = d.style.kitId;
       s.swing = d.swing;
+      s.ghostNotes = d.ghostDefault;
     });
   }
 
@@ -719,13 +723,14 @@ class DrummerController extends ChangeNotifier implements DrummerApi {
           ? Perf.of(s, _sectionOf(_queued)).loudness - perf.loudness
           : 0.0;
       var fillFrom = meter.steps;
+      final fills = effectiveFills(s.fills, perf.complexity);
       if (switching) {
-        fillFrom = fillStart(meter, s.fills, trend: trend);
+        fillFrom = fillStart(meter, fills, trend: trend);
       } else if (_fillNext) {
         fillFrom = math.max(0, meter.steps - 2 * meter.group);
-      } else if (s.fills > 0.04 &&
-          (_barInSection + 1) % phraseLength(s.fills, perf.complexity) == 0) {
-        final beats = (1 + s.fills * 1.6).round().clamp(1, meter.steps ~/ meter.group);
+      } else if (fills > 0.04 &&
+          (_barInSection + 1) % phraseLength(fills, perf.complexity) == 0) {
+        final beats = (1 + fills * 1.6).round().clamp(1, meter.steps ~/ meter.group);
         fillFrom = meter.steps - beats * meter.group;
       }
       _fillNext = false;
@@ -796,7 +801,10 @@ class DrummerController extends ChangeNotifier implements DrummerApi {
         ? m.steps
         : now
         ? math.max(firstFree, m.steps - 2 * g)
-        : math.max(firstFree, fillStart(m, s.fills, trend: trend));
+        : math.max(
+            firstFree,
+            fillStart(m, effectiveFills(s.fills, perf.complexity), trend: trend),
+          );
     if (from >= m.steps && !noFill && !now && s.fills > 0.04) {
       from = m.steps; // no room after all
     }

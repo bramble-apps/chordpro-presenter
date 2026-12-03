@@ -91,7 +91,7 @@ class DrumSettings {
     this.loudness = 0.6,
     this.fills = 0.35,
     this.swing = 0,
-    this.ghostNotes = 0.25,
+    this.ghostNotes = 0.1,
     this.reverb = 0.25,
     Set<DrumPiece>? muted,
     this.crashOnEntry = true,

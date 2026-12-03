@@ -73,6 +73,15 @@ class StyleDef {
   /// Light hats in the verse (worship styles otherwise leave them out).
   final bool verseHats;
 
+  /// Played loud, the backbeat becomes a rimshot.
+  final bool rimshotLoud;
+
+  /// The floor tom joins the kick on one and three in the chorus.
+  final bool chorusToms;
+
+  /// The Ghosts slider when this style is picked (most play none).
+  final double ghostDefault;
+
   /// A cajón player: bass (the kick), slap (the snare) and finger taps (the
   /// hats' pattern); no cymbals or toms; fills roll between slap and tone.
   final bool cajon;
@@ -109,6 +118,9 @@ class StyleDef {
     this.compound = false,
     this.cajon = false,
     this.verseHats = false,
+    this.rimshotLoud = false,
+    this.chorusToms = false,
+    this.ghostDefault = 0,
     this.pocket = 0,
   });
 
@@ -129,6 +141,7 @@ const styleDefs = [
   StyleDef(
     DrumStyle('pop-rock', 'Pop Rock', 'Acoustic', 'socal'),
     tempo: 110,
+    ghostDefault: 0.1,
     kicks: [
       'x.......x.......',
       'x.......x.x.....',
@@ -153,6 +166,7 @@ const styleDefs = [
     rideInChorus: 0.35,
     fillBusy: 0.55,
     toms: 0.55,
+    rimshotLoud: true,
   ),
   // Session Drummer's Acoustic Ballad (Ruth).
   StyleDef(
@@ -160,11 +174,11 @@ const styleDefs = [
     tempo: 76,
     swing: 0.12,
     kicks: [
-      'x.......x.......',
-      'x.......x.....x.',
-      'x......x..x.....',
+      'x.........x.....',
+      'x.....x...x.....',
       'x.....x...x...x.',
-      'x..x..x...x..x..',
+      'x..x..x...x.....',
+      'x..x..x...x..x.x',
     ],
     snares: [
       '....x.......x...',
@@ -183,6 +197,7 @@ const styleDefs = [
     perc: PercKind.shaker,
     rideInChorus: 0.5,
     softSideStick: true,
+    stickIn: {DrumSection.intro, DrumSection.verse},
     fillBusy: 0.35,
     toms: 0.45,
   ),
@@ -218,9 +233,10 @@ const styleDefs = [
     toms: 0.8,
     ghosts: 0.4,
     worship: true,
-    hatLevel: 0.75,
+    hatLevel: 0.65,
     verseHats: true,
-    rideIn: {DrumSection.chorus, DrumSection.bridge, DrumSection.instrumental},
+    rideIn: {DrumSection.bridge, DrumSection.instrumental},
+    pulseIn: {DrumSection.preChorus, DrumSection.chorus},
     stickIn: {DrumSection.intro, DrumSection.verse},
   ),
   // Classic congregational worship: a steady, gentle groove (kick on one
@@ -248,13 +264,13 @@ const styleDefs = [
       'x.x.x.x.x.x.x.x.',
       'x.x.x.x.x.x.x.x.',
       'x.x.x.x.x.x.x.x.',
-      'x.x.x.x.x.x.x.o.',
+      'x.xxx.x.x.xxx.xo',
     ],
     rideInChorus: 0.6,
     softSideStick: true,
     fillBusy: 0.2,
     toms: 0.5,
-    ghosts: 0.2,
+    ghosts: 0.7,
     hatLevel: 0.65,
     stickIn: {DrumSection.intro},
   ),
@@ -289,13 +305,9 @@ const styleDefs = [
     toms: 0.85,
     ghosts: 0.2,
     worship: true,
-    hatLevel: 0.6,
-    rideIn: {
-      DrumSection.chorus,
-      DrumSection.bridge,
-      DrumSection.instrumental,
-      DrumSection.outro,
-    },
+    hatLevel: 0.5,
+    rideIn: {DrumSection.bridge, DrumSection.outro},
+    chorusToms: true,
     stickIn: {DrumSection.intro, DrumSection.verse},
   ),
   // Half time: the backbeat on three, a lot of space; ride in the chorus,
@@ -462,20 +474,21 @@ const styleDefs = [
       DrumSection.instrumental,
       DrumSection.outro,
     },
-    stickIn: {DrumSection.intro, DrumSection.verse},
+    stickIn: {DrumSection.intro},
     pulseIn: {DrumSection.preChorus, DrumSection.chorus, DrumSection.bridge},
   ),
   // Session Drummer's Neo Soul (Dex).
   StyleDef(
     DrumStyle('neo-soul', 'Neo Soul', 'Acoustic', 'bluebird'),
     tempo: 86,
+    ghostDefault: 0.2,
     swing: 0.42,
     kicks: [
-      'x.........x.....',
-      'x.....x...x.....',
-      'x..x......x..x..',
-      'x..x..x...x..x..',
-      'xx.x..x..xx..x..',
+      'x......x........',
+      'x......x.x......',
+      'x......x.x....x.',
+      'x.x....x.x....x.',
+      'x.x..x.x.x..x.x.',
     ],
     snares: [
       '....X.......X...',
@@ -494,16 +507,19 @@ const styleDefs = [
     perc: PercKind.shaker,
     rideInChorus: 0.2,
     softSideStick: true,
+    stickIn: {DrumSection.intro, DrumSection.verse},
     fillBusy: 0.45,
     toms: 0.4,
     ghosts: 1.4,
     pocket: 0.12,
+    hatLevel: 0.7,
   ),
   // Echoes' brush drummers (Roots / Pop Brush): the sweep keeps time, taps
   // on two and four, a feathered kick, the hat's foot on the backbeat.
   StyleDef(
     DrumStyle('brushes', 'Brushes', 'Acoustic', 'speakeasy'),
     tempo: 75,
+    ghostDefault: 0.05,
     swing: 0.25,
     swing16: false,
     kicks: [
@@ -539,6 +555,7 @@ const styleDefs = [
   StyleDef(
     DrumStyle('swing-jazz', 'Swing Jazz', 'Acoustic', 'speakeasy'),
     tempo: 140,
+    ghostDefault: 0.15,
     swing: 0.65,
     swing16: false,
     kicks: [
@@ -572,13 +589,14 @@ const styleDefs = [
   StyleDef(
     DrumStyle('hip-hop', 'Hip Hop', 'Electronic', '808'),
     tempo: 90,
+    ghostDefault: 0.05,
     swing: 0.5,
     kicks: [
       'x.........x.....',
-      'x.......x.x.....',
-      'x..x......x.....',
-      'x..x....x.x..x..',
-      'xx.x....x.xx.x..',
+      'x.......xx......',
+      'x..x......xx....',
+      'x..x...x.xx.....',
+      'x.xx...x.xx..x..',
     ],
     snares: [
       '....X.......X...',
@@ -588,10 +606,10 @@ const styleDefs = [
       '.g..X..g....X.g.',
     ],
     hats: [
+      'x...x...x...x...',
       'x.x.x.x.x.x.x.x.',
-      'X.x.X.x.X.x.X.x.',
-      'XxXxXxXxXxXxXxXx',
-      'XxXxXxXxXxXxXxxx',
+      'x.xxx.x.x.xxx.x.',
+      'x.xxx.xxx.xxx.xx',
       'XxxxXxXxXxxxXxox',
     ],
     perc: PercKind.clap,
@@ -655,8 +673,8 @@ const styleDefs = [
     ],
     hats: [
       '..o...o...o...o.',
-      'x.x.x.x.x.x.x.x.',
-      'x.o.x.o.x.o.x.o.',
+      '..o...o...o...o.',
+      '..o...o...o...o.',
       'xxoxxxoxxxoxxxox',
       'xxxxxxoxxxxxxxxo',
     ],

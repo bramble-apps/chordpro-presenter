@@ -425,7 +425,9 @@ void main() {
         for (final sec in [DrumSection.verse, DrumSection.chorus]) {
           final h = bars(id, sec);
           expect(hats(h) / 8, lessThanOrEqualTo(8), reason: '$id $sec');
-          expect(hats(h), lessThanOrEqualTo(hats(rock) * 0.75), reason: '$id $sec');
+          if (sec == DrumSection.verse) {
+            expect(hats(h), lessThanOrEqualTo(hats(rock) * 0.75), reason: '$id $sec');
+          }
           double level(List<DrumHit> h) => h
               .where((x) => const {Drum.hatClosed, Drum.hatOpen, Drum.hatHalf}.contains(x.drum))
               .fold(0.0, (a, x) => a + x.vel);
@@ -438,8 +440,10 @@ void main() {
       for (final id in worship) {
         final verse = bars(id, DrumSection.verse);
         final chorus = bars(id, DrumSection.chorus);
+        // the ride, or (Worship Ballad) soft hats over the floor tom
         expect(
-          chorus.where((h) => h.drum == Drum.ride || h.drum == Drum.rideBell),
+          chorus.where((h) => h.drum == Drum.ride ||
+              (styleDef(id).chorusToms && h.drum == Drum.tomFloor)),
           isNotEmpty,
           reason: id,
         );
@@ -681,6 +685,156 @@ void main() {
           expect(h.where((x) => x.drum == Drum.crash && x.step != 0), isEmpty);
         }
       }
+    });
+  });
+
+  group('the pad and the styles', () {
+    List<DrumHit> play(StyleDef d, double c, double l, {int bars = 8}) => [
+      for (final sec in [DrumSection.verse, DrumSection.chorus])
+        for (var b = 0; b < bars; b++)
+          ...generateBar(BarSpec(
+            style: d,
+            settings: DrumSettings(complexity: c, loudness: l, muted: {DrumPiece.percussion}),
+            section: sec,
+            meter: d.compound ? Meter.sixEight : Meter.four,
+            bar: b + 1,
+            seed: 7,
+            fillFrom: b % 4 == 3
+                ? fillStart(d.compound ? Meter.sixEight : Meter.four, effectiveFills(0.35, c))
+                : null,
+          )),
+    ];
+    double db(List<DrumHit> h, int bars) {
+      var e = 0.0;
+      for (final x in h) {
+        final a = math.pow(x.vel / 127, 1.25) * mixLevel(x.drum);
+        e += a * a;
+      }
+      return 10 * math.log(e / bars) / math.ln10;
+    }
+
+    test('every style: Complex plays at least twice the notes of Simple', () {
+      for (final d in styleDefs) {
+        for (final l in [0.0, 1.0]) {
+          final simple = play(d, 0, l).length, complex = play(d, 1, l).length;
+          expect(complex / simple, greaterThanOrEqualTo(1.95),
+              reason: '${d.style.id} loud $l: $simple → $complex');
+        }
+      }
+    });
+
+    test('every style: Loud is about 8-12 dB over Soft, and plays differently', () {
+      for (final d in styleDefs) {
+        for (final c in [0.0, 1.0]) {
+          final soft = play(d, c, 0), loud = play(d, c, 1);
+          final diff = db(loud, 16) - db(soft, 16);
+          expect(diff, greaterThan(7.5), reason: '${d.style.id} busy $c: $diff dB');
+          // soft drops cymbals; loud doesn't play the same notes louder
+          expect(soft.where((h) => const {Drum.ride, Drum.crash, Drum.hatOpen}.contains(h.drum)),
+              isEmpty, reason: d.style.id);
+          expect(loud.map((h) => '${h.step}${h.drum}').toSet(),
+              isNot(soft.map((h) => '${h.step}${h.drum}').toSet()), reason: d.style.id);
+        }
+      }
+    });
+
+    test('the soft, simple corner is sparse; the loud, complex one busy', () {
+      for (final d in styleDefs) {
+        final ss = play(d, 0, 0).length / 16, lc = play(d, 1, 1).length / 16;
+        expect(ss, lessThanOrEqualTo(7.5), reason: d.style.id);
+        expect(lc / ss, greaterThan(2.5), reason: '${d.style.id} $ss → $lc');
+      }
+    });
+
+    test('no two styles play near-identically', () {
+      List<double> vec(StyleDef d) {
+        final v = List.filled(6 * 48, 0.0);
+        final m = d.compound ? Meter.sixEight : Meter.four;
+        for (final h in play(d, 0.5, 0.5, bars: 4)) {
+          final g = switch (pieceOf(h.drum)) {
+            DrumPiece.kick => 0,
+            DrumPiece.snare => const {Drum.sideStick, Drum.tap, Drum.brushSweep}.contains(h.drum) ? 1 : 2,
+            DrumPiece.hiHat => 3,
+            DrumPiece.cymbals => 4,
+            _ => 5,
+          };
+          v[g * 48 + ((h.step / m.steps) * 48).floor().clamp(0, 47)] += h.vel / 127;
+        }
+        final norm = math.sqrt(v.fold(0.0, (a, x) => a + x * x));
+        return [for (final x in v) x / norm];
+      }
+      final vs = [for (final d in styleDefs) (d.style.id, vec(d))];
+      for (var i = 0; i < vs.length; i++) {
+        for (var j = i + 1; j < vs.length; j++) {
+          var dot = 0.0;
+          for (var k = 0; k < vs[i].$2.length; k++) {
+            dot += vs[i].$2[k] * vs[j].$2[k];
+          }
+          expect(1 - dot, greaterThan(0.1), reason: '${vs[i].$1} / ${vs[j].$1}');
+        }
+      }
+    });
+  });
+
+  group('ghost notes', () {
+    List<DrumHit> play(StyleDef d, double c, double l, double g) => [
+      for (final sec in [DrumSection.verse, DrumSection.chorus])
+        for (var b = 0; b < 8; b++)
+          ...generateBar(BarSpec(
+            style: d,
+            settings: DrumSettings(
+              complexity: c, loudness: l, ghostNotes: g, muted: {DrumPiece.percussion}),
+            section: sec,
+            meter: d.compound ? Meter.sixEight : Meter.four,
+            bar: b + 1,
+            seed: 7,
+          )),
+    ];
+    String key(DrumHit h) =>
+        '${h.step}|${h.drum.name}|${h.vel.toStringAsFixed(2)}|${h.offset.toStringAsFixed(4)}';
+
+    test('only add soft notes between the main ones; the groove stays the same', () {
+      for (final d in styleDefs) {
+        for (final (c, l) in [(0.5, 0.5), (0.0, 0.0), (1.0, 1.0), (1.0, 0.0), (0.0, 1.0)]) {
+          final none = play(d, c, l, 0);
+          final base = {for (final h in none) key(h)};
+          for (final g in [0.25, 1.0]) {
+            final withG = play(d, c, l, g);
+            final keys = {for (final h in withG) key(h)};
+            final why = '${d.style.id} ($c, $l) ghosts $g';
+            expect(keys.containsAll(base), isTrue, reason: '$why: main notes changed');
+            for (final h in withG.where((h) => !base.contains(key(h)))) {
+              expect(
+                const {DrumPiece.snare, DrumPiece.hiHat}.contains(pieceOf(h.drum)),
+                isTrue,
+                reason: '$why: ${h.drum}',
+              );
+              expect(h.vel, lessThan(46), reason: '$why: $h too loud for a ghost');
+            }
+          }
+        }
+      }
+    });
+
+    test('more with the slider; none at 0', () {
+      for (final d in styleDefs) {
+        final none = play(d, 1, 0.7, 0).length;
+        final some = play(d, 1, 0.7, 0.5).length;
+        final lots = play(d, 1, 0.7, 1).length;
+        expect(lots, greaterThanOrEqualTo(some), reason: d.style.id);
+        expect(some, greaterThanOrEqualTo(none), reason: d.style.id);
+      }
+    });
+
+    test('styles start with few or none', () {
+      for (final d in styleDefs) {
+        expect(d.ghostDefault, lessThanOrEqualTo(0.2), reason: d.style.id);
+        if (d.worship || d.cajon || d.electronic && !d.style.id.contains('hip') ||
+            d.style.id == 'songwriter') {
+          expect(d.ghostDefault, 0, reason: d.style.id);
+        }
+      }
+      expect(DrumSettings().ghostNotes, lessThanOrEqualTo(0.1));
     });
   });
 
