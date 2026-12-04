@@ -36,7 +36,7 @@ class SongMarksPill extends StatefulWidget {
   final String time;
   final MusicKey? songKey;
 
-  /// The text's size in pixels (the pill is ~2.1 times as tall).
+  /// The text's size in pixels (the pill is twice as tall).
   final double size;
   final Color? color;
   final SongMarksActions actions;
@@ -47,7 +47,7 @@ class SongMarksPill extends StatefulWidget {
     required this.time,
     required this.songKey,
     required this.actions,
-    this.size = 18,
+    this.size = 15,
     this.color,
   });
 
@@ -207,7 +207,7 @@ class _SongMarksPillState extends State<SongMarksPill> {
         ),
         clipBehavior: Clip.antiAlias,
         child: SizedBox(
-          height: s * 2.1,
+          height: s * 2,
           child: IntrinsicHeight(
             child: Row(
               mainAxisSize: MainAxisSize.min,

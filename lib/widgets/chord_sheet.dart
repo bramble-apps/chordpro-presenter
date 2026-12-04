@@ -536,7 +536,7 @@ class _ChordSheetState extends State<ChordSheet>
             color: titleStyle.color,
           );
     // (the pill: always there to set them; its text follows the Details
-    // size, 18 px at the default 12 pt)
+    // size, 15 px at the default 12 pt)
     final actions = widget.marksActions;
     final Widget? marks = details.hidden
         ? null
@@ -549,7 +549,7 @@ class _ChordSheetState extends State<ChordSheet>
               tempo: _tempoOf(header),
               time: _timeOf(header),
               songKey: widget.soundingKey,
-              size: (detailsStyle.fontSize ?? 16) * 1.125,
+              size: (detailsStyle.fontSize ?? 16) * .94,
               color: titleStyle.color,
               actions: actions,
             ),
@@ -559,7 +559,7 @@ class _ChordSheetState extends State<ChordSheet>
         marks != null && (actions != null || !(printed?.isEmpty ?? true));
     // (how tall the marks are, to centre them on the title's first line)
     final marksTall = actions != null
-        ? (detailsStyle.fontSize ?? 16) * 1.125 * 2.1
+        ? (detailsStyle.fontSize ?? 16) * .94 * 2
         : (printed?.size ?? 15) * 2.1 + 5;
     final detailText = _detailsLine(header, marks: showMarks);
 

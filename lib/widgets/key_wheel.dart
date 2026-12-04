@@ -858,7 +858,8 @@ static Color songTint(ColorScheme s, Color base) =>
   bool shouldRepaint(_WheelPainter o) => true;
 }
 
-/// The key wheel's panel: just above the Key button (over the toolbar), as
+/// The key wheel's panel: just above the Key button (over the toolbar), or
+/// below a button in the screen's top half (the pill by the title), as
 /// wide as fits (at most 360), the wheel sized to the room there is; centred
 /// when there's no button to rise from.
 class KeyWheelPopover extends StatelessWidget {
@@ -898,11 +899,15 @@ class KeyWheelPopover extends StatelessWidget {
       maxWidth,
       screen.width - 2 * margin - pad.left - pad.right,
     );
+    // A button in the top half (the pill beside the song's title): the panel
+    // drops below it; otherwise it rises above it (the toolbar's Key button).
+    final below = anchor != null && anchor!.center.dy < screen.height / 2;
     // below the panel: the button's top (or the screen's foot); above: the status bar
-    final bottomEdge = anchor == null
+    final bottomEdge = anchor == null || below
         ? screen.height - pad.bottom - margin
         : anchor!.top - margin;
-    final room = bottomEdge - pad.top - margin;
+    final topEdge = below ? anchor!.bottom + margin : pad.top + margin;
+    final room = bottomEdge - topEdge;
     // the header, the chips, the legend and the padding take about 150
     final wheel = sizeFor?.call(width, room) ?? math.max(180.0, math.min(width - 32, room - 150));
     final left = anchor == null
@@ -917,17 +922,21 @@ class KeyWheelPopover extends StatelessWidget {
         Positioned(
           left: left,
           width: width,
-          bottom: screen.height - bottomEdge,
+          top: below ? topEdge : null,
+          bottom: below ? null : screen.height - bottomEdge,
           child: TweenAnimationBuilder<double>(
             tween: Tween(begin: 0, end: 1),
             duration: motion(context, const Duration(milliseconds: 260)),
             curve: Curves.easeOutCubic,
             builder: (context, t, child) => Transform.scale(
               scale: .92 + .08 * t,
-              // grows up out of the button
+              // grows out of the button (up, or down from the pill)
               alignment: anchor == null
                   ? Alignment.center
-                  : Alignment(((anchor!.center.dx - left) / width) * 2 - 1, 1),
+                  : Alignment(
+                      ((anchor!.center.dx - left) / width) * 2 - 1,
+                      below ? -1 : 1,
+                    ),
               child: Opacity(opacity: t, child: child),
             ),
             child: Material(
