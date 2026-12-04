@@ -1,4 +1,5 @@
 import 'package:bilingual_projector/widgets/dialog_buttons.dart';
+import 'package:bilingual_projector/widgets/glass.dart';
 import 'package:bilingual_projector/bramble_icons.dart';
 import 'package:bilingual_projector/widgets/motion_icon.dart';
 import 'dart:math' as math;
@@ -3140,6 +3141,40 @@ void main() {
     );
     expect(model.metronome.tempoChanged, isFalse);
   });
+
+  testWidgets('glass toolbars: no Android stretch around their blur', (
+    tester,
+  ) async {
+    final model = await pumpApp(tester);
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pumpAndSettle();
+    // (Android's stretch is an image filter: a backdrop blur inside it shows
+    // nothing behind it, so the glass went clear while the strip stretched)
+    int stretched(Finder f) => f
+        .evaluate()
+        .where(
+          (e) => find
+              .ancestor(
+                of: find.byWidget(e.widget),
+                matching: find.byType(StretchingOverscrollIndicator),
+              )
+              .evaluate()
+              .isNotEmpty,
+        )
+        .length;
+    final material = find.byWidgetPredicate(
+      (w) => w is Material && w.type != MaterialType.transparency,
+    );
+    expect(
+      stretched(find.ancestor(of: find.byTooltip('Show Format'), matching: material)),
+      greaterThan(0),
+      reason: 'other styles keep the stretch',
+    );
+    model.updateSettings((s) => s.uiStyle = UiStyle.glass);
+    await tester.pumpAndSettle();
+    expect(find.byType(GlassSurface), findsWidgets);
+    expect(stretched(find.byType(GlassSurface)), 0);
+  }, variant: const TargetPlatformVariant({TargetPlatform.android}));
 }
 
 // The toolbar's menu buttons (Project, ⋯) draw their icons in the same

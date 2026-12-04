@@ -3335,11 +3335,19 @@ class _BarFit extends StatelessWidget {
               ),
             ),
           )
-        : SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            reverse: true,
-            clipBehavior: Clip.none,
-            child: child,
+        : ScrollConfiguration(
+            // Glass Effect: no stretch at the ends. Android draws it through an
+            // image filter around the strip, and a backdrop blur inside one has
+            // nothing to blur: the glass went clear until it sprang back.
+            behavior: ScrollConfiguration.of(
+              context,
+            ).copyWith(overscroll: !StyleExtras.of(context).glass),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              reverse: true,
+              clipBehavior: Clip.none,
+              child: child,
+            ),
           ),
   );
 }
