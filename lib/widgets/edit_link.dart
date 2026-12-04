@@ -10,6 +10,7 @@ import '../browser.dart';
 import '../state.dart';
 import '../eink.dart';
 import '../bramble_icons.dart';
+import 'dialog_buttons.dart';
 
 /// Shows the address (and QR code) to edit this library from a phone,
 /// tablet or another computer's browser.
@@ -100,12 +101,7 @@ Future<void> showEditLink(BuildContext context) async {
             ],
           ),
         ),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Done'),
-          ),
-        ],
+        actions: [DialogDoneButton(onPressed: () => Navigator.pop(context))],
       );
     },
   );

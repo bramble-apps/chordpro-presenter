@@ -1,3 +1,4 @@
+import 'package:bilingual_projector/widgets/dialog_buttons.dart';
 import 'package:bilingual_projector/bramble_icons.dart';
 import 'package:bilingual_projector/widgets/motion_icon.dart';
 import 'package:bilingual_projector/widgets/song_marks.dart';
@@ -1106,7 +1107,7 @@ void main() {
     expect(model.slides.length, slides, reason: 'shown with the original');
     expect(model.slides.first, contains('<es> Amazing grace'));
     expect(find.widgetWithText(FilledButton, 'Update Spanish'), findsOneWidget);
-    await tester.tap(find.text('Done'));
+    await tester.tap(find.byType(DialogDoneButton).last);
     await tester.pumpAndSettle();
 
     // The same globe in Song structure: add French, then remove Spanish.
@@ -1132,7 +1133,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Remove Spanish'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Done'));
+    await tester.tap(find.byType(DialogDoneButton).last);
     await tester.pumpAndSettle();
     expect(find.text('Verse 1 (FR)'), findsWidgets, reason: 'in the editor');
     await tester.tap(find.byTooltip('Save'));
@@ -1951,7 +1952,7 @@ void main() {
       ),
       'Refrain:\nNew refrain words',
     );
-    await tester.tap(find.text('Done'));
+    await tester.tap(find.byType(DialogDoneButton).last);
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Save'));
     await tester.pumpAndSettle();
@@ -3054,6 +3055,33 @@ void _toolbarMenuColourTests() {
       }
     });
   }
+  testWidgets('the list\'s letter headers follow a new colour theme or style', (
+    tester,
+  ) async {
+    final model = await pumpApp(tester);
+    model.addOrUpdate(Song(title: 'Abba', raw: '[C]hi'));
+    await tester.pumpAndSettle();
+    Color? header() => tester
+        .widget<Text>(
+          find.descendant(of: find.byType(Sidebar), matching: find.text('A')),
+        )
+        .style
+        ?.color;
+    for (final (style, id) in [
+      (UiStyle.glass, 'default'),
+      (UiStyle.glass, 'sunset'),
+      (UiStyle.material, 'forest'),
+    ]) {
+      model.updateSettings(
+        (s) => s
+          ..uiStyle = style
+          ..themeId = id,
+      );
+      await tester.pumpAndSettle();
+      final ctx = tester.element(find.byType(Sidebar));
+      expect(header(), Theme.of(ctx).colorScheme.primary, reason: '$style $id');
+    }
+  });
 }
 
 abstract final class _StickyWidths {

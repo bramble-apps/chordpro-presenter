@@ -738,13 +738,9 @@ class _SectionTextDialogState extends State<_SectionTextDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
+        DialogCancelButton(onPressed: () => Navigator.pop(context)),
+        DialogDoneButton(
           onPressed: () => Navigator.pop(context, _controller.text),
-          child: const Text('Done'),
         ),
       ],
     );

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../cloud_sync.dart';
 import '../eink.dart';
 import '../bramble_icons.dart';
+import 'dialog_buttons.dart';
 
 /// The app's backups and sync (set up in main.dart; null in tests).
 CloudSync? cloudSync;
@@ -378,12 +379,11 @@ class _SyncDialogState extends State<_SyncDialog> {
           ),
         ),
         actions: [
-          FilledButton(
+          DialogDoneButton(
             onPressed: () async {
               await _save();
               if (context.mounted) Navigator.pop(context);
             },
-            child: const Text('Done'),
           ),
         ],
       ),

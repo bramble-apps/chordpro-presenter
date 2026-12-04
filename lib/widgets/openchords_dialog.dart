@@ -14,6 +14,7 @@ import '../openchords.dart';
 import '../state.dart';
 import 'qr_share.dart';
 import '../bramble_icons.dart';
+import 'dialog_buttons.dart';
 
 /// [text] with "{apps}" as a small (i) listing the apps that open
 /// OpenChords links.
@@ -322,10 +323,7 @@ class _ShareDialogState extends State<_ShareDialog> {
             onPressed: _busy ? null : () => _sync(),
             child: const Text('Sync now'),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Done'),
-          ),
+          DialogDoneButton(onPressed: () => Navigator.pop(context)),
         ],
       ],
     );
@@ -976,12 +974,7 @@ class _OpenChordsPageState extends State<_OpenChordsPage> {
               ),
             ),
           ),
-          actions: [
-            FilledButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Done'),
-            ),
-          ],
+          actions: [DialogDoneButton(onPressed: () => Navigator.pop(context))],
         );
       },
     );

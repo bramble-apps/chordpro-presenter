@@ -9,6 +9,7 @@ import 'drum_piece_icon.dart';
 import 'floating_panel.dart';
 import '../eink.dart';
 import '../bramble_icons.dart';
+import 'dialog_buttons.dart';
 
 /// The app's drummer, or null while there is none (the toolbar button and
 /// the panel then stay hidden).
@@ -40,6 +41,15 @@ class DrummerPanel extends StatefulWidget {
 
   /// The inside, below the title bar (scaled down to fit small windows).
   static const bodySize = Size(348, 508);
+
+  /// Its height at [width]: on narrow screens the inside scales down with
+  /// the width, and the panel shrinks with it (no empty band above and
+  /// below).
+  static double heightFor(double width) {
+    final k = ((width - (size.width - bodySize.width)) / bodySize.width)
+        .clamp(0.0, 1.0);
+    return size.height - bodySize.height * (1 - k);
+  }
 
   @override
   State<DrummerPanel> createState() => _DrummerPanelState();
@@ -1322,10 +1332,7 @@ void _showDrumSettings(BuildContext context, DrummerApi drummer) {
                     drummer.update((s) => s.sectionOverrides.clear()),
                 child: const Text('Undo my parts'),
               ),
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Done'),
-            ),
+            DialogDoneButton(onPressed: () => Navigator.pop(context)),
           ],
         );
       },

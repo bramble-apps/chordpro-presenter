@@ -6,6 +6,7 @@ import '../abc.dart';
 import '../fonts.dart';
 import 'abc_view.dart';
 import '../eink.dart';
+import 'dialog_buttons.dart';
 
 /// Writes or edits an ABC tune with the music drawn live under it (and
 /// playable). Returns the tune's text, or null when cancelled.
@@ -125,13 +126,9 @@ class _AbcEditorState extends State<_AbcEditor> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
+        DialogCancelButton(onPressed: () => Navigator.pop(context)),
+        DialogDoneButton(
           onPressed: () => Navigator.pop(context, _text.text.trimRight()),
-          child: const Text('Done'),
         ),
       ],
     );

@@ -612,4 +612,18 @@ Future<void> _loadFonts(WidgetTester tester) async {
       if (files.isNotEmpty) await load(family, files);
     }
   });
+
+  test('narrow screens: the panel gets shorter as its inside scales down', () {
+    expect(DrummerPanel.heightFor(DrummerPanel.size.width), DrummerPanel.size.height);
+    expect(DrummerPanel.heightFor(500), DrummerPanel.size.height);
+    final w = DrummerPanel.size.width * 0.8;
+    final body = DrummerPanel.bodySize;
+    final k = (w - (DrummerPanel.size.width - body.width)) / body.width;
+    // (header and margins stay; the inside's height shrinks as its width)
+    expect(
+      DrummerPanel.heightFor(w),
+      closeTo(DrummerPanel.size.height - body.height + body.height * k, 1e-9),
+    );
+    expect(DrummerPanel.heightFor(w), lessThan(DrummerPanel.size.height));
+  });
 }

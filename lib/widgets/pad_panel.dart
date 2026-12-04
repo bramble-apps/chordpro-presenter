@@ -11,6 +11,7 @@ import '../pads/sf2.dart';
 import 'floating_panel.dart';
 import '../eink.dart';
 import '../bramble_icons.dart';
+import 'dialog_buttons.dart';
 
 /// The worship pad: twelve keys (the song's key marked; the one playing
 /// lit), follow the song's key, octave, volume, and the sound (built in or
@@ -32,6 +33,18 @@ class PadPanel extends StatelessWidget {
 
   /// Its size as a floating panel.
   static const size = Size(372, 470);
+
+  /// The keys and controls below the title bar (scaled down to fit).
+  static const bodySize = Size(340, 404);
+
+  /// Its height at [width]: on narrow screens the inside scales down with
+  /// the width, and the panel shrinks with it (no empty band above and
+  /// below).
+  static double heightFor(double width) {
+    final k = ((width - (size.width - bodySize.width)) / bodySize.width)
+        .clamp(0.0, 1.0);
+    return size.height - bodySize.height * (1 - k);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -115,9 +128,8 @@ class PadPanel extends StatelessWidget {
                       height: box.maxHeight,
                       child: FittedBox(
                         fit: fullscreen ? BoxFit.contain : BoxFit.scaleDown,
-                        child: SizedBox(
-                          width: 340,
-                          height: 404,
+                        child: SizedBox.fromSize(
+                          size: PadPanel.bodySize,
                           child: _PadBody(pads: pads),
                         ),
                       ),
@@ -489,12 +501,7 @@ void _showSoundSettings(BuildContext context, PadController pads) {
               ],
             ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Done'),
-            ),
-          ],
+          actions: [DialogDoneButton(onPressed: () => Navigator.pop(context))],
         );
       },
     ),

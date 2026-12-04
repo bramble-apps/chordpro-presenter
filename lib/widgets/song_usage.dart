@@ -8,6 +8,7 @@ import '../browser.dart';
 import '../state.dart';
 import '../eink.dart';
 import '../bramble_icons.dart';
+import 'dialog_buttons.dart';
 
 /// The "Useful for reporting" badge.
 class ReportingBadge extends StatelessWidget {
@@ -231,10 +232,7 @@ class _UsageDialogState extends State<_UsageDialog> {
                   mime: 'text/csv',
                 ),
         ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Done'),
-        ),
+        DialogDoneButton(onPressed: () => Navigator.pop(context)),
       ],
     );
   }

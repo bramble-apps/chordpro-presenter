@@ -7,6 +7,7 @@ import '../native.dart';
 import '../state.dart';
 import '../eink.dart';
 import '../bramble_icons.dart';
+import 'dialog_buttons.dart';
 
 /// "Show on another screen": Chromecast, attached / AirPlay displays.
 class CastDialog extends StatefulWidget {
@@ -344,12 +345,7 @@ class _CastDialogState extends State<CastDialog> {
             ),
           ),
         ),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Done'),
-          ),
-        ],
+        actions: [DialogDoneButton(onPressed: () => Navigator.pop(context))],
       ),
     );
   }

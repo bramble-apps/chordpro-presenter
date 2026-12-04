@@ -7,6 +7,7 @@ import 'chord_sound.dart';
 import 'chord_strip.dart';
 import '../eink.dart';
 import '../bramble_icons.dart';
+import '../widgets/dialog_buttons.dart';
 
 /// Chord Library: every diagram for a chord on an instrument, plus the
 /// shapes you made (My chords). Tap a diagram to hear it; + makes a shape.
@@ -184,12 +185,7 @@ class _ChordLibraryDialogState extends State<_ChordLibraryDialog> {
           ],
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Done'),
-        ),
-      ],
+      actions: [DialogDoneButton(onPressed: () => Navigator.pop(context))],
     );
   }
 

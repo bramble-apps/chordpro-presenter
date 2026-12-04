@@ -220,4 +220,18 @@ void main() {
     expect(padLog.last, 'stop');
     await tester.pumpAndSettle();
   });
+
+  test('narrow screens: the panel gets shorter as its inside scales down', () {
+    expect(PadPanel.heightFor(PadPanel.size.width), PadPanel.size.height);
+    expect(PadPanel.heightFor(500), PadPanel.size.height);
+    final w = PadPanel.size.width * 0.8;
+    final body = PadPanel.bodySize;
+    final k = (w - (PadPanel.size.width - body.width)) / body.width;
+    // (header and margins stay; the inside's height shrinks as its width)
+    expect(
+      PadPanel.heightFor(w),
+      closeTo(PadPanel.size.height - body.height + body.height * k, 1e-9),
+    );
+    expect(PadPanel.heightFor(w), lessThan(PadPanel.size.height));
+  });
 }

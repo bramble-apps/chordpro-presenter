@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:bilingual_projector/widgets/dialog_buttons.dart';
 import 'package:bilingual_projector/browser.dart';
 import 'package:bilingual_projector/chordpro.dart';
 import 'package:bilingual_projector/music.dart';
@@ -604,7 +605,7 @@ void main() {
       await tester.tap(find.byType(Switch));
       await settle(tester);
       expect(server.folders[link.folderId]!['readonly'], isTrue);
-      await tester.tap(find.text('Done'));
+      await tester.tap(find.byType(DialogDoneButton).last);
       await tester.pumpAndSettle();
     });
 
@@ -623,7 +624,7 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Share'));
       await settle(tester);
       expect(find.text('Shared on OpenChords'), findsOneWidget);
-      await tester.tap(find.text('Done'));
+      await tester.tap(find.byType(DialogDoneButton).last);
       await tester.pumpAndSettle();
       final link = m.openChordsLinkFor(tag.id)!;
       expect(server.folders.keys, [link.folderId]);

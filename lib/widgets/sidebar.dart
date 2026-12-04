@@ -28,6 +28,7 @@ import 'edit_link.dart';
 import 'sync_dialog.dart';
 import 'song_usage.dart';
 import '../bramble_icons.dart';
+import 'dialog_buttons.dart';
 
 enum _Mode { songs, setlists, trash, find, libraries, bandSync }
 
@@ -1348,6 +1349,10 @@ class _SidebarState extends State<Sidebar> {
       _stateRev,
       _search.text.trim(),
       isEink(context),
+      // (the letter headers are drawn in the theme's accent and type: a
+      // new colour theme or style redoes them)
+      Theme.of(context).colorScheme.primary,
+      Theme.of(context).textTheme.titleSmall,
     );
     if (_listCache != null && key == _listKey) return _listCache!;
     _listKey = key;
@@ -3362,10 +3367,7 @@ class _TagManager extends StatelessWidget {
               },
               child: const Text('New tag'),
             ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Done'),
-            ),
+            DialogDoneButton(onPressed: () => Navigator.pop(context)),
           ],
         );
       },

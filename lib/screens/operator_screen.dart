@@ -1602,7 +1602,7 @@ class _OperatorScreenState extends State<OperatorScreen>
           // Phones: smaller, to fit (its keys scale down with it).
           // (Inside the panel's 16 px margin on each side.)
           final w = math.min(PadPanel.size.width, box.maxWidth - 32);
-          final h = math.min(PadPanel.size.height, box.maxHeight - 32);
+          final h = math.min(PadPanel.heightFor(w), box.maxHeight - 32);
           return FloatingPanel(
             id: 'pads',
             freeAspect: true,
@@ -1653,7 +1653,7 @@ class _OperatorScreenState extends State<OperatorScreen>
           // Never wider than its own size (not even on tablets); smaller
           // only where it doesn't fit (its inside scales down with it).
           final w = math.min(DrummerPanel.size.width, box.maxWidth - 32);
-          final h = math.min(DrummerPanel.size.height, box.maxHeight - 32);
+          final h = math.min(DrummerPanel.heightFor(w), box.maxHeight - 32);
           return FloatingPanel(
             id: 'drums',
             freeAspect: true,

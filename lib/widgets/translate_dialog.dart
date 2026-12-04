@@ -7,6 +7,7 @@ import '../state.dart';
 import '../translation.dart';
 import '../eink.dart';
 import '../bramble_icons.dart';
+import 'dialog_buttons.dart';
 
 /// "Translate slides": pick a language and every section gets a translated
 /// copy linked to it (shown together on the slide). Translate again to
@@ -223,12 +224,7 @@ class _TranslateDialogState extends State<TranslateDialog> {
           ],
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Done'),
-        ),
-      ],
+      actions: [DialogDoneButton(onPressed: () => Navigator.pop(context))],
     );
   }
 }
