@@ -26,6 +26,11 @@ class Metronome extends ChangeNotifier {
   /// it doesn't change the song, and [resetToSong] goes back to this.
   int? songBpm;
 
+  /// Called when the tempo is set here (the metronome's or the drummer's
+  /// controls, tap tempo): the app makes it the song's tempo, so the pill by
+  /// the title, the metronome and the drummer show one tempo.
+  ValueChanged<int>? onTempoSet;
+
   /// The tempo was changed away from the song's own.
   bool get tempoChanged => songBpm != null && bpm != songBpm;
 
@@ -80,6 +85,7 @@ class Metronome extends ChangeNotifier {
     bpm = value.clamp(minBpm, maxBpm);
     if (running) _restart();
     notifyListeners();
+    onTempoSet?.call(bpm);
   }
 
   /// Tap tempo: averages the last few taps.

@@ -3106,6 +3106,40 @@ void main() {
         .first;
     expect(tester.getSize(row).height, 40);
   }, variant: const TargetPlatformVariant({TargetPlatform.android, TargetPlatform.linux}));
+  testWidgets('one tempo: the pill, the metronome and the drummer stay in step', (
+    tester,
+  ) async {
+    final model = await pumpApp(tester);
+    // ({tempo} in the text counts too)
+    model.addOrUpdate(Song(title: 'T', raw: '{tempo: 84}\n[C]Hi'));
+    await tester.pumpAndSettle();
+    final id = model.currentSong!.id;
+    expect(model.metronome.bpm, 84);
+    // the pill sets it: the metronome (and so the drummer) follows
+    model.setSongMarks(id, tempo: '120');
+    await tester.pumpAndSettle();
+    expect(model.metronome.bpm, 120);
+    // the metronome's or drummer's controls set it: the song (and so the
+    // pill) follows
+    model.metronome.setBpm(90);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    expect(model.songById(id)!.tempo, '90');
+    expect(
+      tester
+          .widget<SongMarksPill>(
+            find.descendant(
+              of: find.byWidgetPredicate(
+                (w) => w is ChordSheet && w.song.id == id,
+              ),
+              matching: find.byType(SongMarksPill),
+            ),
+          )
+          .tempo,
+      '90',
+    );
+    expect(model.metronome.tempoChanged, isFalse);
+  });
 }
 
 // The toolbar's menu buttons (Project, ⋯) draw their icons in the same

@@ -1231,7 +1231,30 @@ class PresenterModel extends SlideState {
 
   void firstSlide() => goTo(0);
   void lastSlide() => goTo(slides.length - 1);
-  final Metronome metronome = Metronome();
+  late final Metronome metronome = Metronome()
+    ..onTempoSet = _tempoSetHere;
+
+  /// The metronome's or drummer's tempo, saved as the open song's (a moment
+  /// after the last change, so a slider being dragged saves once).
+  Timer? _tempoSave;
+  void _tempoSetHere(int bpm) {
+    _tempoSave?.cancel();
+    _tempoSave = Timer(const Duration(milliseconds: 400), () {
+      final song = currentSong;
+      if (song == null) return;
+      if (int.tryParse(songTempoOf(song).trim()) == bpm) return;
+      setSongMarks(song.id, tempo: '$bpm');
+    });
+  }
+
+  /// A song's tempo and time signature: its own setting, or the {tempo} and
+  /// {time} in its text (as the pill by the title shows them).
+  static String songTempoOf(Song song) => song.tempo.isNotEmpty
+      ? song.tempo
+      : (ChordProHeader.parse(song.raw).tempo ?? '');
+  static String songTimeOf(Song song) => song.timeSignature.isNotEmpty
+      ? song.timeSignature
+      : (ChordProHeader.parse(song.raw).time ?? '');
 
   /// The worship pad (made when first used).
   late final PadController pads = PadController(this);
@@ -1854,7 +1877,7 @@ class PresenterModel extends SlideState {
     final song = currentSong;
     autoscroll.setSong(song?.id, song?.duration ?? '');
     if (song == null) return;
-    metronome.setFromSong(song.tempo, song.timeSignature);
+    metronome.setFromSong(songTempoOf(song), songTimeOf(song));
   }
 
   /// Saves the structure for the current song, or for the setlist entry
@@ -3583,6 +3606,8 @@ class PresenterModel extends SlideState {
     }
     _save();
     _rebuildSlides(keepIndex: true);
+    // (the metronome and drummer follow at once)
+    if (currentSong?.id == id) _syncMetronome();
     notifyListeners();
   }
 
