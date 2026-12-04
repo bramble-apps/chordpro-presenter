@@ -70,9 +70,13 @@ Future<T?> showAppDialog<T>({
   bool barrierDismissible = true,
   // (a popover-like panel: no wash over the screen behind)
   bool dim = true,
+  // (false: a panel that places itself by screen coordinates, e.g. under a
+  // button, laid out over the whole screen, status bar included)
+  bool useSafeArea = true,
 }) => showDialog<T>(
   context: context,
   builder: builder,
+  useSafeArea: useSafeArea,
   barrierDismissible: barrierDismissible,
   animationStyle: isEink(context) ? AnimationStyle.noAnimation : null,
   // E-ink: no grey wash behind (the dialog's thick edge sets it apart).

@@ -59,6 +59,8 @@ Future<PresenterModel> pumpApp(
   addTearDown(tester.view.reset);
   KeyValueStore.memory.clear();
   PresenterModel.saveDelay = Duration.zero;
+  // (hidden in the app for now; its tests still run)
+  showToolbarKeyButton = true;
   final model = PresenterModel();
   await model.load();
   // (These tests count lyric slides; the blank / title slides before each
@@ -3059,6 +3061,29 @@ void main() {
       expect(find.byType(KeyWheel), findsOneWidget);
     },
   );
+  testWidgets('phone with a status bar: the key wheel opens right under the pill', (
+    tester,
+  ) async {
+    final model = await pumpApp(tester);
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.padding = const FakeViewPadding(top: 40, bottom: 24);
+    model.addOrUpdate(Song(title: 'Pill', raw: '[C]Hi', tempo: '90'));
+    await tester.pumpAndSettle();
+    final id = model.currentSong!.id;
+    final pill = find.descendant(
+      of: find.byWidgetPredicate((w) => w is ChordSheet && w.song.id == id),
+      matching: find.byKey(const ValueKey('marks-key')),
+    );
+    final under = tester.getRect(pill).bottom;
+    await tester.tap(pill);
+    await tester.pumpAndSettle();
+    final panel = tester.getRect(
+      find
+          .ancestor(of: find.byType(KeyWheel), matching: find.byType(Material))
+          .last,
+    );
+    expect(panel.top, closeTo(under + 8, 1));
+  });
 }
 
 // The toolbar's menu buttons (Project, ⋯) draw their icons in the same

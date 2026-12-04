@@ -2031,7 +2031,7 @@ class _OperatorScreenState extends State<OperatorScreen>
         model.settings.showGospel &&
         !isPdfOnly(song))
       _GospelButton(model: model),
-    if (song != null) _KeyButton(model: model),
+    if (song != null && showToolbarKeyButton) _KeyButton(model: model),
     if (song != null) _CapoButton(model: model),
     if (model.projectorActive)
       MotionHover(
@@ -2912,6 +2912,10 @@ class _AutoscrollTimeState extends State<_AutoscrollTime> {
   }
 }
 
+/// The bottom toolbar's Key button. Off for now (testing the pill beside the
+/// title, which opens the same key wheel); the tests turn it back on.
+bool showToolbarKeyButton = false;
+
 class _KeyButton extends StatelessWidget {
   final PresenterModel model;
   const _KeyButton({required this.model});
@@ -3026,6 +3030,8 @@ void openKeyWheel(BuildContext context, PresenterModel model) {
     final anchor = box == null ? null : box.localToGlobal(Offset.zero) & box.size;
     showAppDialog<void>(
       context: context,
+      // (it places itself under / over its button, by screen coordinates)
+      useSafeArea: false,
       // (the song behind stays as bright as it is: it changes key as you turn)
       dim: false,
       // the wheel, and (the mic) the key finder in the same panel
@@ -3230,6 +3236,8 @@ extension on _CapoButton {
     var shown = model.currentCapo;
     showAppDialog<void>(
       context: context,
+      // (it places itself under / over its button, by screen coordinates)
+      useSafeArea: false,
       dim: false,
       builder: (context) => KeyWheelPopover(
         anchor: anchor,
