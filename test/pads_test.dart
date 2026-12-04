@@ -8,6 +8,7 @@ import 'package:bilingual_projector/pads/pad_synth.dart';
 import 'package:bilingual_projector/pads/sf2.dart';
 import 'package:bilingual_projector/state.dart';
 import 'package:bilingual_projector/widgets/pad_panel.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'ui_test.dart' show pumpApp;
@@ -233,5 +234,33 @@ void main() {
       closeTo(PadPanel.size.height - body.height + body.height * k, 1e-9),
     );
     expect(PadPanel.heightFor(w), lessThan(PadPanel.size.height));
+  });
+
+  testWidgets('a foldable opened: the panel takes the wide screen\'s size', (
+    tester,
+  ) async {
+    final model = await pumpApp(tester);
+    model.addOrUpdate(Song(title: 'Song', raw: '[G]Hi'));
+    // the cover screen
+    tester.view.physicalSize = const Size(340, 760);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Pads'));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(PadPanel)).width, 340 - 32);
+    // opened out: its full size, not the cover screen's
+    tester.view.physicalSize = const Size(840, 900);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(PadPanel)), PadPanel.size);
+    // folded again, and opened again after closing it there
+    tester.view.physicalSize = const Size(340, 760);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(PadPanel)).width, 340 - 32);
+    await tester.tap(find.byTooltip('Close pads (keeps playing)'));
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(840, 900);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Pads'));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(PadPanel)), PadPanel.size);
   });
 }

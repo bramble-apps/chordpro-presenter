@@ -125,11 +125,39 @@ class _FloatingPanelState extends State<FloatingPanel>
     final saved = FloatingPanel._remembered[widget.id];
     _width = saved?.$2.width ?? widget.initialWidth;
     _height = saved?.$2.height ?? widget.initialHeight;
+    // (a size kept from another screen: within this one's limits)
+    _fitLimits();
     final at = saved?.$1 ?? widget.startAt;
     if (at != null) {
       _x.value = at.dx;
       _y.value = at.dy;
       _placed = true;
+    }
+  }
+
+  /// Keeps the size within [FloatingPanel]'s limits, which change with the
+  /// screen (a foldable folded or opened, a window resized): a fixed-size
+  /// panel (min = max) takes its new size.
+  void _fitLimits() {
+    final w = widget;
+    _width = _width.clamp(w.minWidth, math.max(w.minWidth, w.maxWidth));
+    _height = _height.clamp(w.minHeight, math.max(w.minHeight, w.maxHeight));
+  }
+
+  @override
+  void didUpdateWidget(FloatingPanel old) {
+    super.didUpdateWidget(old);
+    if (old.minWidth != widget.minWidth ||
+        old.maxWidth != widget.maxWidth ||
+        old.minHeight != widget.minHeight ||
+        old.maxHeight != widget.maxHeight) {
+      _fitLimits();
+      if (_placed) {
+        final p = _clamp(Offset(_x.value, _y.value));
+        _x.value = p.dx;
+        _y.value = p.dy;
+      }
+      _remember();
     }
   }
 
