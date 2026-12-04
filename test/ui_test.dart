@@ -3084,6 +3084,25 @@ void main() {
     );
     expect(panel.top, closeTo(under + 8, 1));
   });
+  testWidgets('the pill\'s time menu has the same row height on phones and desktop', (
+    tester,
+  ) async {
+    final model = await pumpApp(tester);
+    model.addOrUpdate(Song(title: 'Pill', raw: '[C]Hi', timeSignature: '4/4'));
+    await tester.pumpAndSettle();
+    final id = model.currentSong!.id;
+    await tester.tap(
+      find.descendant(
+        of: find.byWidgetPredicate((w) => w is ChordSheet && w.song.id == id),
+        matching: find.byKey(const ValueKey('marks-time')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final row = find
+        .ancestor(of: find.text('3/4'), matching: find.byType(InkWell))
+        .first;
+    expect(tester.getSize(row).height, 40);
+  }, variant: const TargetPlatformVariant({TargetPlatform.android, TargetPlatform.linux}));
 }
 
 // The toolbar's menu buttons (Project, ⋯) draw their icons in the same

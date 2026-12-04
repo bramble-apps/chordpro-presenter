@@ -240,19 +240,35 @@ class _SongMarksPillState extends State<SongMarksPill> {
       context: context,
       position: _below(context),
       initialValue: current,
+      constraints: const BoxConstraints(minWidth: 140),
+      // (the same compact rows on phones as on desktop: Material's touch
+      // density would make each row 56 tall, the menu taller than the pill
+      // is wide)
       items: [
-        for (final t in songTimeSignatures)
-          CheckedPopupMenuItem(value: t, checked: t == current, child: Text(t)),
-        const PopupMenuDivider(),
-        CheckedPopupMenuItem(
-          value: '',
-          checked: current.isEmpty,
-          child: const Text('None'),
-        ),
+        for (final t in songTimeSignatures) _row(t, t, t == current),
+        const PopupMenuDivider(height: 9),
+        _row('', 'None', current.isEmpty),
       ],
     );
     if (v != null && v != current) widget.actions.onTime(v);
   }
+
+  /// A menu row 40 tall, with a ✓ when [checked].
+  PopupMenuItem<String> _row(String value, String label, bool checked) =>
+      PopupMenuItem(
+        value: value,
+        height: 40,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 26,
+              child: checked ? const Icon(BrambleIcons.check, size: 18) : null,
+            ),
+            Text(label),
+          ],
+        ),
+      );
 
   Future<void> _tempoMenu(BuildContext context) async {
     var v = _bpm ?? 100;
@@ -263,6 +279,8 @@ class _SongMarksPillState extends State<SongMarksPill> {
       items: [
         PopupMenuItem<int>(
           enabled: false,
+          height: 44,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
           child: StatefulBuilder(
             builder: (context, set) {
               final ink = Theme.of(context).colorScheme.onSurface;
@@ -273,6 +291,7 @@ class _SongMarksPillState extends State<SongMarksPill> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
+                      visualDensity: VisualDensity.compact,
                       tooltip: 'Slower',
                       onPressed: () => to(v - 1),
                       icon: const Icon(BrambleIcons.minus),
@@ -290,12 +309,17 @@ class _SongMarksPillState extends State<SongMarksPill> {
                       ),
                     ),
                     IconButton(
+                      visualDensity: VisualDensity.compact,
                       tooltip: 'Faster',
                       onPressed: () => to(v + 1),
                       icon: const Icon(BrambleIcons.plus),
                     ),
                     const SizedBox(width: 6),
                     OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
                       onPressed: () {
                         final now = DateTime.now();
                         taps
