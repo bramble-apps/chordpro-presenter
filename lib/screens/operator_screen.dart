@@ -3027,7 +3027,7 @@ void openKeyWheel(BuildContext context, PresenterModel model) {
     ];
     // the Key button's place on screen: the panel rises from it
     final box = context.findRenderObject() as RenderBox?;
-    final anchor = box == null ? null : box.localToGlobal(Offset.zero) & box.size;
+    final anchor = box == null ? null : anchorRect(context, box);
     showAppDialog<void>(
       context: context,
       // (it places itself under / over its button, by screen coordinates)
@@ -3226,7 +3226,7 @@ extension on _CapoButton {
   void _openCapoNeck(BuildContext context) {
     final song = model.currentSong!;
     final box = context.findRenderObject() as RenderBox?;
-    final anchor = box == null ? null : box.localToGlobal(Offset.zero) & box.size;
+    final anchor = box == null ? null : anchorRect(context, box);
     // the song's chords (each once, in order), shown as played with the capo
     final seen = <String>{};
     final chords = [

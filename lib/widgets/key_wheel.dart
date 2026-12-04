@@ -858,6 +858,15 @@ static Color songTint(ColorScheme s, Color base) =>
   bool shouldRepaint(_WheelPainter o) => true;
 }
 
+/// [box]'s place in the coordinates dialogs are laid out in (the
+/// navigator's overlay): not the screen's, which differ by the UI size
+/// (Settings) and the window's frame.
+Rect anchorRect(BuildContext context, RenderBox box) {
+  final overlay =
+      Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
+  return box.localToGlobal(Offset.zero, ancestor: overlay) & box.size;
+}
+
 /// The key wheel's panel: just above the Key button (over the toolbar), or
 /// below a button in the screen's top half (the pill by the title), as
 /// wide as fits (at most 360), the wheel sized to the room there is; centred

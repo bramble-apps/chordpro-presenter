@@ -3068,6 +3068,8 @@ void main() {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.padding = const FakeViewPadding(top: 40, bottom: 24);
     model.addOrUpdate(Song(title: 'Pill', raw: '[C]Hi', tempo: '90'));
+    // (UI size 125 %: the app is drawn scaled, the dialogs inside it)
+    model.updateSettings((s) => s.uiScale = 1.25);
     await tester.pumpAndSettle();
     final id = model.currentSong!.id;
     final pill = find.descendant(
@@ -3082,7 +3084,8 @@ void main() {
           .ancestor(of: find.byType(KeyWheel), matching: find.byType(Material))
           .last,
     );
-    expect(panel.top, closeTo(under + 8, 1));
+    // (its 8 pt gap, drawn at 125 %)
+    expect(panel.top, closeTo(under + 8 * 1.25, 1));
   });
   testWidgets('the pill\'s time menu has the same row height on phones and desktop', (
     tester,
