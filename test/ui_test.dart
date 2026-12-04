@@ -1,7 +1,6 @@
 import 'package:bilingual_projector/widgets/dialog_buttons.dart';
 import 'package:bilingual_projector/bramble_icons.dart';
 import 'package:bilingual_projector/widgets/motion_icon.dart';
-import 'package:bilingual_projector/widgets/song_marks.dart';
 import 'dart:math' as math;
 import 'dart:async';
 
@@ -44,6 +43,7 @@ import 'package:bilingual_projector/widgets/chord_line.dart';
 import 'package:bilingual_projector/browser.dart';
 import 'package:bilingual_projector/widgets/alpha_scrubber.dart';
 import 'package:bilingual_projector/widgets/chord_sheet.dart';
+import 'package:bilingual_projector/widgets/song_marks_pill.dart';
 import 'package:bilingual_projector/widgets/chordpro_field.dart';
 import 'package:bilingual_projector/widgets/floating_panel.dart';
 import 'package:bilingual_projector/widgets/format_pane.dart';
@@ -317,18 +317,18 @@ void main() {
     );
     model.setCapo(2);
     await tester.pumpAndSettle();
-    // Key, tempo and time beside the title, as on printed music…
+    // Key, tempo and time beside the title, in the pill that sets them…
     expect(
       find.byWidgetPredicate(
         (w) =>
-            w is SongMarks &&
-            w.keyName == 'A' &&
+            w is SongMarksPill &&
+            w.songKey?.name == 'A' &&
             w.tempo == '72' &&
             w.time == '6/8',
       ),
       findsOneWidget,
     );
-    expect(find.text('= 72'), findsOneWidget);
+    expect(find.text('Amaj'), findsOneWidget);
     // …so the details line keeps only the rest.
     expect(find.textContaining('Key A'), findsNothing);
     expect(find.textContaining('72 BPM'), findsNothing);
@@ -1824,9 +1824,9 @@ void main() {
     // Grouped by letter by default.
     // Headers are the only plain "B" text (no song is in the key of B).
     expect(find.text('B'), findsOneWidget);
-    // "A" appears as a header, the key of two songs, and the open song's
-    // key beside its title.
-    expect(find.text('A'), findsNWidgets(4));
+    // "A" appears as a header and the key of two songs (beside the open
+    // song's title it's "Amaj").
+    expect(find.text('A'), findsNWidgets(3));
 
     await tester.tap(find.byTooltip('Sort & filter'));
     await tester.pumpAndSettle();
@@ -2643,7 +2643,7 @@ void main() {
     expect(slideBox, const Size(1920, 1080));
     final shown = tester.getRect(
       find
-          .ancestor(of: find.byType(FittedBox), matching: find.byType(Material))
+          .ancestor(of: _previewBox(), matching: find.byType(Material))
           .first,
     );
     expect(shown.width / shown.height, closeTo(16 / 9, 0.02));
@@ -2663,7 +2663,7 @@ void main() {
     (model.sync as dynamic).receive({'type': 'hello', 'w': 1920, 'h': 1080});
     await tester.pumpAndSettle();
     Finder panel() => find
-        .ancestor(of: find.byType(FittedBox), matching: find.byType(Material))
+        .ancestor(of: _previewBox(), matching: find.byType(Material))
         .first;
     final start = tester.getRect(panel());
 
@@ -3021,6 +3021,44 @@ void main() {
     await tester.pump();
     expect(pos.pixels, 130);
   });
+  testWidgets(
+    'the pill beside the title sets the tempo and time and opens the key wheel',
+    (tester) async {
+      final model = await pumpApp(tester);
+      model.addOrUpdate(
+        Song(title: 'Pill', raw: '[C]Hi', tempo: '100', timeSignature: '4/4'),
+      );
+      await tester.pumpAndSettle();
+      final id = model.currentSong!.id;
+      Finder inSong(String key) => find.descendant(
+        of: find.byWidgetPredicate((w) => w is ChordSheet && w.song.id == id),
+        matching: find.byKey(ValueKey(key)),
+      );
+      // Time: its menu.
+      await tester.tap(inSong('marks-time'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('6/8').last);
+      await tester.pumpAndSettle();
+      expect(model.songById(id)!.timeSignature, '6/8');
+      // Tempo: dragged up 30 px = +10, saved on letting go.
+      await tester.drag(inSong('marks-tempo'), const Offset(0, -60));
+      await tester.pumpAndSettle();
+      expect(int.parse(model.songById(id)!.tempo), greaterThan(100));
+      // Tempo: tapped, + then closed keeps it.
+      final before = int.parse(model.songById(id)!.tempo);
+      await tester.tap(inSong('marks-tempo'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Faster'));
+      await tester.pump();
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+      expect(int.parse(model.songById(id)!.tempo), before + 1);
+      // Key: the key wheel.
+      await tester.tap(inSong('marks-key'));
+      await tester.pumpAndSettle();
+      expect(find.byType(KeyWheel), findsOneWidget);
+    },
+  );
 }
 
 // The toolbar's menu buttons (Project, ⋯) draw their icons in the same
@@ -3087,3 +3125,8 @@ void _toolbarMenuColourTests() {
 abstract final class _StickyWidths {
   static const toolbar = 7 * 36.0 + 8;
 }
+
+/// The projector preview's FittedBox (the one holding the slide).
+Finder _previewBox() => find
+    .ancestor(of: find.byType(FittingSlide), matching: find.byType(FittedBox))
+    .first;

@@ -21,6 +21,7 @@ import 'chord_line.dart';
 import 'paged_sheet.dart';
 import 'snake_columns.dart';
 import 'song_marks.dart';
+import 'song_marks_pill.dart';
 import '../eink.dart';
 import '../bramble_icons.dart';
 
@@ -127,6 +128,10 @@ class ChordSheet extends StatefulWidget {
   /// e-ink, they're shown in brackets: "(D7)".
   final bool passingGlow;
 
+  /// The operator's sheet: the tempo, time and key are a pill that changes
+  /// them ([SongMarksPill]); null (projector, print): as on printed music.
+  final SongMarksActions? marksActions;
+
   const ChordSheet({
     super.key,
     required this.song,
@@ -157,6 +162,7 @@ class ChordSheet extends StatefulWidget {
     this.initialScroll,
     this.onScrolled,
     this.passingGlow = true,
+    this.marksActions,
   });
 
   @override
@@ -520,7 +526,7 @@ class _ChordSheetState extends State<ChordSheet>
     // details: hidden with them).
     final detailsStyle = _style(SheetElement.details, color: secondary);
     final titleStyle = _style(SheetElement.title);
-    final marks = details.hidden
+    final printed = details.hidden
         ? null
         : SongMarks(
             tempo: _tempoOf(header),
@@ -529,7 +535,32 @@ class _ChordSheetState extends State<ChordSheet>
             size: (detailsStyle.fontSize ?? 14) * 1.05,
             color: titleStyle.color,
           );
-    final showMarks = marks != null && !marks.isEmpty;
+    // (the pill: always there to set them; its text follows the Details
+    // size, 18 px at the default 12 pt)
+    final actions = widget.marksActions;
+    final Widget? marks = details.hidden
+        ? null
+        : actions != null
+        // (smaller to fit when the sheet is very narrow)
+        ? FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: SongMarksPill(
+              tempo: _tempoOf(header),
+              time: _timeOf(header),
+              songKey: widget.soundingKey,
+              size: (detailsStyle.fontSize ?? 16) * 1.125,
+              color: titleStyle.color,
+              actions: actions,
+            ),
+          )
+        : printed;
+    final showMarks =
+        marks != null && (actions != null || !(printed?.isEmpty ?? true));
+    // (how tall the marks are, to centre them on the title's first line)
+    final marksTall = actions != null
+        ? (detailsStyle.fontSize ?? 16) * 1.125 * 2.1
+        : (printed?.size ?? 15) * 2.1 + 5;
     final detailText = _detailsLine(header, marks: showMarks);
 
     final titleTexts = <Widget>[
@@ -565,7 +596,7 @@ class _ChordSheetState extends State<ChordSheet>
               );
             }
             final line = (titleStyle.fontSize ?? 24) * (titleStyle.height ?? 1.2);
-            final tall = marks.size * 2.1 + 5;
+            final tall = marksTall;
             return Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

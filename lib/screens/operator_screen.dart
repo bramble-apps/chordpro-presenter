@@ -24,6 +24,7 @@ import 'stage_screen.dart';
 import '../widgets/glass.dart';
 import '../widgets/cast_dialog.dart';
 import '../widgets/chord_sheet.dart';
+import '../widgets/song_marks_pill.dart';
 import '../widgets/song_swipe.dart';
 import '../widgets/sticky_note.dart';
 import '../widgets/pad_panel.dart';
@@ -1272,6 +1273,15 @@ class _OperatorScreenState extends State<OperatorScreen>
       slidePartIndex: spec.slidePartIndex,
       selectionStyle: model.format.selectionStyle,
       onSelectPart: model.selectPart,
+      marksActions: SongMarksActions(
+        onTempo: (v) => model.setSongMarks(spec.song.id, tempo: v),
+        onTime: (v) => model.setSongMarks(spec.song.id, time: v),
+        // (the wheel works on the open song: open this one first)
+        onKey: (context) {
+          if (model.currentSong?.id != spec.song.id) return;
+          openKeyWheel(context, model);
+        },
+      ),
       layout: model.layoutFor(spec.song),
       beats: model.beatsFor(spec.song),
       chords: _chordsConfig(spec.capo),
@@ -2965,7 +2975,7 @@ class _KeyButton extends StatelessWidget {
         tooltip: setSpecific ? 'Change key (this setlist only)' : 'Change key',
         padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
         // the key wheel (circle of fifths); the old list stays for a long press
-        onPressed: () => _openKeyWheel(context),
+        onPressed: () => openKeyWheel(context, model),
         onLongPress: () async {
           final v = await _menuFrom(context, items, initialValue: current);
           if (v != null) model.setTranspose(v);
@@ -3002,10 +3012,10 @@ class _KeyButton extends StatelessWidget {
   }
 }
 
-extension on _KeyButton {
-  /// The key wheel in a dialog: turning it changes the song's key as it comes
-  /// to rest, so the song behind follows.
-  void _openKeyWheel(BuildContext context) {
+/// The key wheel in a dialog, rising from [context]'s box (the Key button,
+/// or the pill beside the title): turning it changes the song's key as it
+/// comes to rest, so the song behind follows.
+void openKeyWheel(BuildContext context, PresenterModel model) {
     final song = model.currentSong!;
     final chords = [
       for (final m in RegExp(r'\[([^\]]+)\]').allMatches(song.raw))
@@ -3048,7 +3058,7 @@ extension on _KeyButton {
       ),
     );
   }
-}
+
 
 /// Capo position (chord shapes shift down; the key stays the same).
 /// The Gospelizer's quick button (✨): opens its switches — on for this

@@ -3564,6 +3564,28 @@ class PresenterModel extends SlideState {
     notifyListeners();
   }
 
+  /// Sets a song's tempo and/or time signature (from the pill beside its
+  /// title), keeping the setlist and the place in it.
+  void setSongMarks(String id, {String? tempo, String? time}) {
+    final old = songById(id);
+    if (old == null) return;
+    // (a new copy, as a saved edit: the sheet redraws for a new song)
+    final song = old.copy();
+    if (tempo != null) song.tempo = tempo;
+    if (time != null) song.timeSignature = time;
+    final i = songs.indexOf(old);
+    if (i >= 0) {
+      songs[i] = song..date = DateTime.now();
+    } else if (bandSongs.containsKey(id)) {
+      bandSongs[id] = song;
+    } else if (bibleSongs.containsKey(id)) {
+      bibleSongs[id] = song;
+    }
+    _save();
+    _rebuildSlides(keepIndex: true);
+    notifyListeners();
+  }
+
   void addOrUpdate(Song song) {
     // A Band Sync song: edited for this session only.
     if (bandSongs.containsKey(song.id)) {

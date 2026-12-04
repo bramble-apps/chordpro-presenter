@@ -128,13 +128,15 @@ class _QuarterNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CustomPaint(
     size: Size(height * 12 / 30, height),
-    painter: _NotePainter(color),
+    painter: QuarterNotePainter(color),
   );
 }
 
-class _NotePainter extends CustomPainter {
+/// A quarter note on a 12 × 30 grid, scaled to the canvas (also the tempo's
+/// note in [SongMarksPill]).
+class QuarterNotePainter extends CustomPainter {
   final Color color;
-  _NotePainter(this.color);
+  QuarterNotePainter(this.color);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -157,5 +159,5 @@ class _NotePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_NotePainter old) => old.color != color;
+  bool shouldRepaint(QuarterNotePainter old) => old.color != color;
 }
