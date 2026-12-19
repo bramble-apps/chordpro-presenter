@@ -51,7 +51,7 @@ Found a bug or have an idea? In the app's Play Store page tap **Send feedback**,
   <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/bramble-apps/chordpro-presenter"><img src="docs/readme/badge-obtainium.png" alt="Get it on Obtainium" height="56"></a>
 </p>
 
-| | |
+| Platform | Installing and updating |
 |---|---|
 | **Android** | Join the [beta on Google Play](#-help-us-test-on-android) (updates itself), or install the APK with [Obtainium](https://obtainium.imranr.dev/), which keeps it up to date. |
 | **Windows** | Run `ChordPro_Presenter-Setup.exe`. It updates itself. |
