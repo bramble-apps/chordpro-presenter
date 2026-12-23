@@ -16,6 +16,10 @@ band tools you reach for mid-song, in one free app. No account, no ads, no track
 
 A BrambleApps app, for **Android**, **Linux**, **Windows** and **macOS**.
 
+<p align="center">
+  <a href="https://discord.gg/rauFYYYDTp"><img src="https://img.shields.io/badge/Discord-Join_the_community-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join us on Discord"></a>
+</p>
+
 ## 📣 Help us test on Android
 
 <p align="center">
