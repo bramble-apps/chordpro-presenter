@@ -444,6 +444,25 @@ app.on('second-instance', (_event, argv) => {
   }
 });
 
+// chordpropresenter:// links. macOS hands them over as an event (perhaps
+// before the window is there); elsewhere they come as an argument. The
+// macOS and Linux packages register the links themselves (package.json's
+// "protocols"); the Windows installer doesn't, so the app does.
+let ready = false;
+const earlyLinks = [];
+app.on('open-url', (event, url) => {
+  event.preventDefault();
+  if (!ready) {
+    earlyLinks.push(url);
+    return;
+  }
+  if (main && main.isMinimized()) main.restore();
+  openFiles([url]);
+});
+if (packaged && process.platform === 'win32') {
+  app.setAsDefaultProtocolClient('chordpropresenter');
+}
+
 app.whenReady().then(async () => {
   if (!firstCopy) return;
   Menu.setApplicationMenu(null);
@@ -467,7 +486,8 @@ app.whenReady().then(async () => {
     return;
   }
   await createWindow();
-  await openFiles(filesFrom(process.argv));
+  ready = true;
+  await openFiles([...filesFrom(process.argv), ...earlyLinks]);
   setTimeout(checkForUpdates, 8000);
 });
 

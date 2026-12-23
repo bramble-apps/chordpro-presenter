@@ -42,6 +42,7 @@ import '../widgets/presentation_view.dart';
 import '../widgets/projection_view.dart';
 import '../widgets/format_pane.dart';
 import '../widgets/settings_dialog.dart';
+import '../widgets/openchords_dialog.dart';
 import '../widgets/share_dialog.dart';
 import '../widgets/sidebar.dart';
 import '../widgets/song_editor.dart';
@@ -578,6 +579,11 @@ class _OperatorScreenState extends State<OperatorScreen>
       if (uri == null) return;
       final parts = [uri.host, ...uri.pathSegments].where((p) => p.isNotEmpty);
       final action = parts.firstOrNull ?? '';
+      // An OpenChords folder: chordpropresenter://openchords?fld=<id>.
+      if (action == 'openchords') {
+        await _openOpenChordsLink(text.trim());
+        return;
+      }
       final value =
           parts.skip(1).firstOrNull ??
           uri.queryParameters['title'] ??
@@ -635,6 +641,22 @@ class _OperatorScreenState extends State<OperatorScreen>
       ImportBatch()
         ..songs.add(Song(title: title, raw: raw, date: DateTime.now())),
     );
+  }
+
+  /// The "Open with" button on an openchords.net page: shows what's shared
+  /// there and offers to add it; a setlist added opens at its first song.
+  Future<void> _openOpenChordsLink(String link) async {
+    // (The link can be what started the app: its first frame comes first.)
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    final set = await showOpenChordsOpen(context, model, linkText: link);
+    if (set == null || !mounted) return;
+    final first = set.entries
+        .where(
+          (e) => e.type == EntryType.song && model.songById(e.songId) != null,
+        )
+        .firstOrNull;
+    if (first != null) model.selectEntry(set, first);
   }
 
   /// True while the sidebar slides; it ignores the mouse meanwhile so the

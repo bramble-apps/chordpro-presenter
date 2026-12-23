@@ -12,6 +12,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
+import 'ui_test.dart' show pumpApp;
+
 /// An OpenChords server in memory, as the API describes it: a login
 /// handing out tokens, folders saved whole, owners, read-only folders.
 class FakeServer {
@@ -607,6 +609,40 @@ void main() {
       expect(server.folders[link.folderId]!['readonly'], isTrue);
       await tester.tap(find.byType(DialogDoneButton).last);
       await tester.pumpAndSettle();
+    });
+
+    testWidgets('chordpropresenter://openchords?fld=… adds a setlist', (
+      tester,
+    ) async {
+      const id = 'B2222222-2222-4222-8222-222222222222';
+      final song = Song(title: 'Shared one', raw: '[C]one');
+      final set = Setlist(
+        name: 'Vianoce',
+        entries: [SetEntry(songId: song.id)],
+      );
+      server.folders[id] = {
+        'title': 'Vianoce',
+        'type': 'setlist',
+        'readonly': false,
+        'songs': [openChordsSong(song)],
+        'setlists': [
+          openChordsSetlist(set, {song.id: song}),
+        ],
+      };
+      server.owners[id] = 'someone else';
+
+      final m = await pumpApp(tester);
+      debugShareText('chordpropresenter://openchords?fld=$id');
+      await settle(tester);
+      expect(find.text('Open an OpenChords link'), findsOneWidget);
+      expect(find.text('Vianoce'), findsOneWidget);
+      // Nothing comes in before it's asked for.
+      expect(m.openChordsLinks, isEmpty);
+      await tester.tap(find.text('Add to library'));
+      await settle(tester);
+      expect(m.openChordsLinks.single.folderId, id);
+      expect(m.setlists.map((s) => s.name), contains('Vianoce'));
+      expect(m.currentSong!.title, 'Shared one');
     });
 
     testWidgets('a tag shared from its menu shows on the settings page', (

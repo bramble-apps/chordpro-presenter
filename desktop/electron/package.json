@@ -1,7 +1,7 @@
 {
   "name": "chordpro-presenter",
   "productName": "ChordPro Presenter",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Chord sheets, setlists and bilingual lyric projection for rehearsal and the stage",
   "main": "main.js",
   "desktopName": "chordpro-presenter.desktop",
@@ -18,6 +18,14 @@
   "build": {
     "appId": "com.chordpropresenter.app",
     "productName": "ChordPro Presenter",
+    "protocols": [
+      {
+        "name": "ChordPro Presenter link",
+        "schemes": [
+          "chordpropresenter"
+        ]
+      }
+    ],
     "directories": {
       "output": "dist"
     },

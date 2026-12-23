@@ -55,7 +55,8 @@
                 <data android:mimeType="application/octet-stream"/>
             </intent-filter>
             <!-- chordpropresenter://next, …/song?title=…: remote control
-                 links (see PresenterModel.remote). -->
+                 links (see PresenterModel.remote); …://openchords?fld=<id>:
+                 a setlist or folder shared on OpenChords. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
